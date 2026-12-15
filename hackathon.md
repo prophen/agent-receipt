@@ -13,7 +13,7 @@
 - **Auth:** none yet
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-15T08:38:32Z
+- **Last updated:** 2026-12-15T08:41:35Z
 
 ## Partner evidence
 
@@ -42,3 +42,7 @@
 - Built a mobile-first activity feed for the newest run. Each event expands to show its tool, status and available preview.
 - Added an internal demo that streams six synthetic events and pauses at a simulated Slack approval. No model or Slack calls are involved.
 - Verified the production build and watched the feed update without refreshing in Chrome. Checked the expanded draft at widths of 320, 390 and 1280 pixels.
+
+### 2026-12-15 — Local connection recovery
+- Routed local Convex subscriptions through Vite so the browser only needs the page’s port. Added a retry notice and reload button after six seconds offline.
+- Checked the production build and verified live demo updates in the local preview.

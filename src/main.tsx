@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ConvexProvider, ConvexReactClient, useConvexConnectionState, useQuery } from "convex/react";
 import { Check, ChevronDown, CircleAlert, Clock3, MessageSquareText, Pause, ReceiptText, Search, Send, Terminal, X } from "lucide-react";
@@ -45,6 +46,15 @@ function Step({ event }: { event: Doc<"events"> }) {
 
 function App() {
   const { isWebSocketConnected } = useConvexConnectionState();
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    if (isWebSocketConnected) {
+      setDelayed(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setDelayed(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [isWebSocketConnected]);
   const run = useQuery(api.runs.latest);
   const events = useQuery(api.runs.listEvents, run ? { runId: run._id } : "skip");
   return (
@@ -52,10 +62,17 @@ function App() {
       <header>
         <span className="brand"><ReceiptText size={25} />Agent Receipt</span>
         <span className={isWebSocketConnected ? "online" : "offline"} role="status">
-          {isWebSocketConnected ? "Live" : "Connecting…"}
+          {isWebSocketConnected ? "Live" : delayed ? "Reconnecting…" : "Connecting…"}
         </span>
       </header>
-      {run === undefined ? <p>Loading activity…</p> : !run ? (
+      {delayed && (
+        <p role="alert">
+          Can’t reach Convex. Retrying automatically.
+          {import.meta.env.DEV && <> Check that <code>npm run backend</code> is running.</>}
+          {" "}<button onClick={() => window.location.reload()}>Reload</button>
+        </p>
+      )}
+      {run === undefined ? !delayed && <p>Loading activity…</p> : !run ? (
         <section><h1>No runs yet</h1><p>Run <code>npm run seed</code> in the project directory to stream a demo.</p></section>
       ) : (
         <>
@@ -86,5 +103,5 @@ function App() {
 const url = import.meta.env.VITE_CONVEX_URL;
 const root = createRoot(document.getElementById("root")!);
 root.render(url
-  ? <ConvexProvider client={new ConvexReactClient(url)}><App /></ConvexProvider>
+  ? <ConvexProvider client={new ConvexReactClient(import.meta.env.DEV ? window.location.origin : url)}><App /></ConvexProvider>
   : <main>Start <code>npm run backend</code>, then restart Vite to load the local Convex URL.</main>);

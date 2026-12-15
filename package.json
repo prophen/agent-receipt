@@ -1,0 +1,1 @@
+{"name":"agent-receipt","private":true,"type":"module","version":"0.0.0","dependencies":{"@composio/core":"^0.35.0","@composio/mastra":"^0.11.1","@mastra/convex":"^1.9.4","@mastra/core":"^1.89.0","convex":"^1.51.2","tsx":"^4.23.16","zod":"^4.6.7"}}

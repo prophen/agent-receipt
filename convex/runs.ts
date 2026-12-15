@@ -69,3 +69,14 @@ export const listApprovals = query({
   args: { runId: v.id("runs") },
   handler: async (ctx, { runId }) => ctx.db.query("approvals").withIndex("by_run", (q) => q.eq("runId", runId)).collect(),
 });
+
+// Only return the fields needed for the local activity feed.
+export const latest = query({
+  args: {},
+  handler: async (ctx) => {
+    const run = await ctx.db.query("runs").order("desc").first();
+    if (!run) return null;
+    const { _id, prompt, status, startedAt, model } = run;
+    return { _id, prompt, status, startedAt, demo: model === "demo" };
+  },
+});

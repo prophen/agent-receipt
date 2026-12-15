@@ -5,7 +5,7 @@
 - **What it does:** An approval inbox and plain-English receipt for AI agents: reads go through, anything that posts or sends pauses until a human approves or denies it, with a live feed in Convex.
 - **Live app:** not deployed yet
 - **Repo:** https://github.com/prophen/agent-receipt
-- **Frontend:** none yet (Convex static hosting planned)
+- **Frontend:** React, TypeScript, Vite and Convex React hooks (local only)
 - **Convex deployment:** local anonymous deployment for development; no cloud deployment yet
 - **Components:** none
 - **Partner stack:** convex, composio, mastra
@@ -13,7 +13,7 @@
 - **Auth:** none yet
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-15T08:20:00Z
+- **Last updated:** 2026-12-15T08:38:32Z
 
 ## Partner evidence
 
@@ -37,3 +37,8 @@
 - Ran the loop in local Convex with the real Slack session and real model: the agent read the channel, drafted a reply to an open question, paused for approval, and a deny resumed it cleanly.
 - Ran the approve path once: exactly one labelled test message posted after approval; events were tool_call, approval_requested, approval_decided, tool_result.
 - Fixed deny wording: on a user deny the agent is now told explicitly that the user denied the action, so it no longer blames permissions.
+
+### 2026-12-15 — M1 live feed
+- Built a mobile-first activity feed for the newest run. Each event expands to show its tool, status and available preview.
+- Added an internal demo that streams six synthetic events and pauses at a simulated Slack approval. No model or Slack calls are involved.
+- Verified the production build and watched the feed update without refreshing in Chrome. Checked the expanded draft at widths of 320, 390 and 1280 pixels.

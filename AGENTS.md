@@ -9,7 +9,7 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 - Convex + Mastra + Composio loop: pause on `SLACK_SEND_MESSAGE`, approve/deny, resume from a separate action call. See `convex/agent.ts` (`liveStart`, `liveResume`; `start`, `resume` use mock tools) and `lib/agentLib.ts`.
 - Tables: runs, events, approvals, approvalSecrets (server-only). Public queries: `runs.getRun`, `runs.listEvents`, `runs.listApprovals`. Decision mutation: `runs.decide`.
 - Deny wording is implemented (the tool result says USER_DENIED); verify it in the UI flow.
-- There is no frontend yet.
+- M1 is complete. The read-only React feed follows the latest run. Use `npm run seed` to stream demo events.
 
 ## Build Break requirements (do not break these)
 - The app uses Convex plus partners whose SDKs are really imported in source: `@composio/core`, `@mastra/core` (and `@composio/mastra`, `@mastra/convex`). Keep real SDK calls in app code; README text does not count.
@@ -21,7 +21,6 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 **Sunday Dec 20, 2026, 11:59 PM PT.** Aim to submit by about 6 PM PT.
 
 ## Remaining milestones (details in docs/plan.md section 8)
-1. **M1 Skeleton UI:** React + TypeScript + Vite app using Convex React hooks. Live feed from `events` (realtime). Mobile-first.
 2. **M2 Run from the UI:** a task box that creates a run and calls the live action; the feed streams the real agent.
 3. **M3 Approvals UI:** approve / deny / always-allow cards showing the exact message and channel. Calls `runs.decide`, then the resume action. Show the plain denied wording.
 4. **M4 Receipts:** a `receipts` table. Counts and Did/Blocked/Failed lists are computed in code from `events`; the model only writes a 2-3 sentence summary from those facts.
@@ -45,3 +44,21 @@ See `README.md`. Start local Convex with `CONVEX_AGENT_MODE=anonymous npx convex
 - Suspend snapshots are about 5.8x tool output and Convex records cap at 1 MiB: keep `trim()` on tool output.
 - Composio sessions only accept slugs from the tool-router catalog. Slack approvals carry no `requestState`.
 - Convex reorders object keys; hash canonicalized objects.
+
+<!-- BEGIN:convex-agent-rules -->
+
+## This is NOT the Convex you know
+
+<!-- prettier-ignore -->
+This version of Convex may differ from your training data: APIs, conventions and
+recommended components may all have changed. Before writing any Convex code,
+read `node_modules/convex/docs/what-to-use-when.md` first, then the relevant
+guide in `node_modules/convex/docs/`. They match the installed version.
+
+`node_modules/convex/docs/index.md` lists every page.
+
+`npx convex dev` adds this block back if it's removed, so commit it with your
+work.
+
+<!-- To turn this off, run npx convex ai-files disable. -->
+<!-- END:convex-agent-rules -->

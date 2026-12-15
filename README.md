@@ -16,25 +16,34 @@ Built for Build Break (Dec 14-20, 2026).
 3. You tap Approve or Deny (a Convex mutation). A resume action reattaches the Composio session and calls `session.execute` with your decision. A denied call never runs, and the agent is told plainly that you denied it.
 4. Every step is an `events` row, so the feed and the receipt are built from what actually happened.
 
-Status: the pause/approve/deny loop works end to end from scripts. The UI, receipts and live URL are in progress (see `AGENTS.md`).
+Status: the pause/approve/deny loop works end to end from scripts. The local UI streams the latest run. Starting runs and deciding approvals from the UI, receipts and public hosting are still planned.
 
-## Setup
-You need Node 20+, a Composio API key, an OpenAI API key and a throwaway Slack workspace (never a real one: the Slack toolkit acts as the user who connects it).
+## Local live feed
+
+Use Node 22.12+ and npm. The demo uses synthetic events and needs no API keys or Slack account.
 
 ```bash
 npm install
+npm run backend
+```
 
-# 1. Local Convex, no account needed (keep this running in its own terminal)
-CONVEX_AGENT_MODE=anonymous npx convex dev --typecheck disable --tail-logs always
+Wait for anonymous Convex to generate the local client URL and types. Leave it running. In a second terminal, run `npm run dev` and open the URL Vite prints. In a third terminal, run `npm run seed`. Each invocation creates a new demo run and streams six events over seven seconds. Expand an event to inspect the details. The demo ends at a simulated approval request and cannot send a message.
 
-# 2. Keys and ids, from .env.example, exported in your shell
+Run `npm run build` after Convex generates its types to type-check the frontend and build it into `dist/`.
+
+## Optional Slack scripts
+
+Use a throwaway Slack workspace only. The Slack toolkit acts as the connected user. If you already have a connection, reuse its identifiers and skip the connection step. You can keep the two identifier exports in a private, ignored `.env.slack.local` and run `source .env.slack.local` in each new script shell. Keep API keys out of the frontend.
+
+```bash
+# 1. Keys and ids, from .env.example, exported in your shell
 export COMPOSIO_API_KEY=...   OPENAI_API_KEY=...   COMPOSIO_USER_ID=my-test-user
 
-# 3. Connect Slack: this prints a Composio connect link. Open it, approve the app in your
+# 2. Connect Slack: this prints a Composio connect link. Open it, approve the app in your
 #    throwaway workspace, then re-run the script to confirm the connection is ACTIVE.
 npx tsx scripts/04-live.ts
 
-# 4. Find your test channel id, set TEST_CHANNEL_ID, and run read-only checks (never posts)
+# 3. Find your test channel id, set TEST_CHANNEL_ID, and run read-only checks (never posts)
 npx tsx scripts/05-live-check.ts
 export TEST_CHANNEL_ID=C...
 ```
@@ -45,6 +54,8 @@ export TEST_CHANNEL_ID=C...
 - Real Slack, approve path (REALLY posts one labelled test message): `npx tsx scripts/07-approve-test.ts`
 
 ## Layout
+- `src/`: React live feed and responsive styles
+- `convex/demo.ts`: internal demo seed and scheduled events
 - `convex/schema.ts`: Mastra tables plus `runs`, `events`, `approvals`, `approvalSecrets`
 - `convex/runs.ts`: mutations and queries (approval secrets are only reachable from internal functions)
 - `convex/agent.ts`: "use node" actions `start`/`resume` (mock tools) and `liveStart`/`liveResume` (real Slack session)

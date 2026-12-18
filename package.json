@@ -28,6 +28,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.app.json && vite build",
     "seed": "CONVEX_AGENT_MODE=anonymous convex run demo:seed",
-    "backend": "CONVEX_AGENT_MODE=anonymous convex dev --typecheck disable --tail-logs always"
+    "backend": "CONVEX_AGENT_MODE=anonymous convex dev --typecheck disable --tail-logs always",
+    "configure": "node scripts/configure-local.mjs"
   }
 }

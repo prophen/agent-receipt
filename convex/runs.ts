@@ -1,4 +1,5 @@
-import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import { ConvexError, v } from "convex/values";
 import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
 
 export const create = mutation({
@@ -77,6 +78,37 @@ export const latest = query({
     const run = await ctx.db.query("runs").order("desc").first();
     if (!run) return null;
     const { _id, prompt, status, startedAt, model } = run;
-    return { _id, prompt, status, startedAt, demo: model === "demo" };
+    return { _id, prompt, status, startedAt, lastText: run.lastText, demo: model === "demo" };
+  },
+});
+
+function setupIssue() {
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.CONVEX_CLOUD_URL ?? "")) {
+    return "Live tasks require local Convex.";
+  }
+  const missing = ["OPENAI_API_KEY", "COMPOSIO_API_KEY", "TEST_CHANNEL_ID", "COMPOSIO_USER_ID", "RECEIPT_ADMIN_KEY"]
+    .filter(name => !process.env[name]);
+  return missing.length ? "Missing " + missing.join(", ") + ". Run npm run configure with your local settings." : null;
+}
+
+export const setup = query({ args: {}, handler: () => setupIssue() });
+
+// Creation and scheduling commit together, even if the tab closes immediately.
+export const submit = mutation({
+  args: { prompt: v.string() },
+  handler: async (ctx, { prompt }) => {
+    const task = prompt.trim();
+    if (!task || task.length > 500) throw new ConvexError("Enter a task of 1–500 characters.");
+    const issue = setupIssue();
+    if (issue) throw new ConvexError(issue);
+    const latest = await ctx.db.query("runs").order("desc").first();
+    if (latest && ["queued", "running"].includes(latest.status)) {
+      throw new ConvexError("Wait for the current run to finish.");
+    }
+    const runId = await ctx.db.insert("runs", {
+      prompt: task, model: "openai/gpt-4.1-mini", status: "queued", startedAt: Date.now(),
+    });
+    await ctx.scheduler.runAfter(0, internal.agent.readChannel, { runId, prompt: task });
+    return runId;
   },
 });

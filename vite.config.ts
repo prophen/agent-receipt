@@ -6,6 +6,10 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      fs: {
+        deny: [".env", ".env.*", "*.{crt,pem,key,p12,pfx,cer,der}", ".npmrc", ".yarnrc.yml", "**/.git/**", "**/.convex/**"],
+      },
+      watch: { ignored: ["**/.convex/**"] },
       // Only forward the realtime socket, not the Convex admin API.
       proxy: VITE_CONVEX_URL ? {
         "^/api/[^/]+/sync(?:\\?|$)": { target: VITE_CONVEX_URL, ws: true, changeOrigin: true },

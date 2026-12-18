@@ -21,6 +21,7 @@ export default defineSchema({
   // Agent Receipt tables
   runs: defineTable({
     prompt: v.string(),
+    mode: v.optional(v.union(v.literal("read"), v.literal("reply"), v.literal("rehearsal"))),
     status: v.union(v.literal("queued"), v.literal("running"), v.literal("waiting_approval"),
       v.literal("completed"), v.literal("failed"), v.literal("cancelled")),
     mastraRunId: v.optional(v.string()),
@@ -41,6 +42,20 @@ export default defineSchema({
     summary: v.string(),
     argsPreview: v.optional(v.string()),
   }).index("by_run_seq", ["runId", "seq"]),
+  receipts: defineTable({
+    runId: v.id("runs"),
+    headline: v.string(),
+    did: v.array(v.string()),
+    blocked: v.array(v.string()),
+    failed: v.array(v.string()),
+    counts: v.object({ did: v.number(), blocked: v.number(), failed: v.number() }),
+    summaryText: v.string(),
+  }).index("by_run", ["runId"]),
+  sandboxLimits: defineTable({
+    key: v.string(),
+    startedAt: v.number(),
+    count: v.number(),
+  }).index("by_key", ["key"]),
   approvals: defineTable({
     runId: v.id("runs"),
     toolCallId: v.optional(v.string()),

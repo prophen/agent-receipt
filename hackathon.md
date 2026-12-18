@@ -9,11 +9,11 @@
 - **Convex deployment:** local anonymous deployment for development; no cloud deployment yet
 - **Components:** none
 - **Partner stack:** convex, composio, mastra
-- **Convex features:** schema, indexes, queries, mutations, internal mutations, actions ("use node"), realtime queries
-- **Auth:** none yet
+- **Convex features:** schema, indexes, queries, mutations, internal mutations, actions ("use node"), scheduled functions, realtime queries
+- **Auth:** owner passphrase in Convex environment, public read-only replay
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-18T07:28:59Z
+- **Last updated:** 2026-12-18T07:43:25Z
 
 ## Partner evidence
 
@@ -51,3 +51,10 @@
 - Added a task box and agent response to the feed. Convex validates the task, creates a run and schedules a Mastra action in one transaction.
 - Restricted the UI session to Slack history in the configured test channel. Local Convex holds the credentials. The feed records the message count without copying message previews.
 - Ran one approved gpt-4.1-mini test from the UI. The agent reported ten messages, matching the Slack result. No send tool was available. Checked blank and oversized tasks, the production build and mobile and desktop widths.
+
+### 2026-12-17 — Approvals, receipts and local demo
+- Added exact draft review, denial and run-scoped always allow. The owner decision and resume scheduling commit together. Composio only sees a send after the local gate allows it.
+- Moved legacy action credentials to server settings and restricted Mastra storage and actions to internal calls. The public replay uses the timing and count from a recorded Slack read with a simulated approval and denial.
+- Built event-derived receipts with optional model summaries, a three-reply rehearsal and an opt-in sandbox with browser and global quotas.
+- Passed eight offline tests, the backend type check, the production build and a local integration suite. Verified Mastra suspend and resume with a mock model against local Convex storage.
+- Recorded an 80-second silent rehearsal across desktop and mobile browser layouts. Two approvals and one denial produced three completed actions including the read, one block and zero failures. No real messages were sent.

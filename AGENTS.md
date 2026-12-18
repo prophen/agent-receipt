@@ -5,12 +5,14 @@ Read this file and `docs/plan.md`, then build the next milestone. Keep changes s
 ## Goal
 Agent Receipt is a live approval inbox plus a plain-English receipt for AI agents. A Mastra agent calls Composio Slack tools. Risky calls (sending a message) pause the run. The owner approves or denies from a phone or laptop. Convex streams every step live and the run ends with a receipt (Did / Blocked / Failed).
 
-## What already works (backend, from scripts)
+## Current local build
 - Convex + Mastra + Composio loop: pause on `SLACK_SEND_MESSAGE`, approve/deny, resume from a separate action call. See `convex/agent.ts` (`liveStart`, `liveResume`; `start`, `resume` use mock tools) and `lib/agentLib.ts`.
-- Tables: runs, events, approvals, approvalSecrets (server-only). Public queries: `runs.getRun`, `runs.listEvents`, `runs.listApprovals`. Decision mutation: `runs.decide`.
+- Tables: runs, events, approvals, approvalSecrets (server-only). `runs.getRun` is internal. Private runs, events, approvals, receipts and decisions require the owner passphrase.
 - Deny wording is implemented (the tool result says USER_DENIED); verify it in the UI flow.
-- M1 is complete. The React feed follows the latest run. Use `npm run seed` to stream demo events.
+- M1 is complete. The React feed follows the latest run. Use Owner → Rehearsal to simulate approvals without live calls.
 - M2 is complete. The task form calls `runs.submit`, which schedules `agent.readChannel` against the configured test channel. It only reads history. Use `npm run configure` for local credentials.
+- M3 and M4 are implemented locally. Draft replies pause on the exact message before Composio execution. Rehearsal and mocked Mastra tests cover deny, approve and run-scoped always allow. Receipts use ordered event facts and optional paid summaries.
+- M5 includes documentation, an interactive rehearsal and a recorded local demo. The public replay combines a recorded read with a simulated decision. Live sandbox reads require separate explicit configuration.
 
 ## Build Break requirements (do not break these)
 - The app uses Convex plus partners whose SDKs are really imported in source: `@composio/core`, `@mastra/core` (and `@composio/mastra`, `@mastra/convex`). Keep real SDK calls in app code; README text does not count.
@@ -22,11 +24,9 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 **Sunday Dec 20, 2026, 11:59 PM PT.** Aim to submit by about 6 PM PT.
 
 ## Remaining milestones (details in docs/plan.md section 8)
-3. **M3 Approvals UI:** approve / deny / always-allow cards showing the exact message and channel. Calls `runs.decide`, then the resume action. Show the plain denied wording.
-4. **M4 Receipts:** a `receipts` table. Counts and Did/Blocked/Failed lists are computed in code from `events`; the model only writes a 2-3 sentence summary from those facts.
-5. **Live URL safety:** a read-only replay of a recorded run as the default public view, plus a rate-limited sandbox run against a throwaway workspace. Real runs and approvals owner-only (a passphrase in a Convex env var is fine).
-6. **Move secrets:** legacy script actions currently take keys as arguments for local dev. Before any deploy, move OpenAI/Composio keys to Convex environment variables.
-7. **M5 Polish:** README and hackathon.md filled in, demo-video support (clean seeded data).
+- Confirm the live denial path with owner approval for model charges. Only attempt real test posts with explicit owner approval and a matching card.
+- Obtain approval before any cloud work. Publish a safe replay, verify the URL, update the build log and get permission before submitting.
+- Keep the optional sandbox off until a dedicated test connection is configured.
 
 ## Rules
 - **Never commit secrets** (API keys, tokens, connect links, `.env*`, `.convex/`). Use `.env.example` names only. Never print keys.

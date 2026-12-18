@@ -1,76 +1,55 @@
 # Agent Receipt
 
-A live approval inbox and a plain-English receipt for AI agents. Reads and drafts go through; anything that posts, sends or deletes pauses until you tap Approve or Deny, and Convex streams every step live.
+Review the exact message an AI agent wants to post to Slack. Approve it from another screen, deny it, or allow the remaining sends in that run. The activity feed updates on both screens. The receipt separates completed actions, blocked messages and failures.
 
-Built for Build Break (Dec 14-20, 2026).
+Built for Build Break, December 14–20, 2026. Local development uses anonymous Convex. No public deployment yet.
 
-## Stack
-- **Convex**: tables, mutations, queries, "use node" actions, realtime feed (local anonymous deployment for development)
-- **Mastra**: the agent, tool suspend/resume, run snapshots stored in Convex with `@mastra/convex`
-- **Composio**: Slack tools through a Composio session, with Composio Approvals gating `SLACK_SEND_MESSAGE` (`@composio/core`, `@composio/mastra`)
-- **OpenAI**: `gpt-4.1-mini` is the model the agent runs on
+## Run the app locally
 
-## How it works
-1. A Composio session exposes three Slack tools (find channels, read history, send message). Sending is marked `requireApproval`.
-2. When the agent tries to send, Composio throws `ComposioToolInputRequiredError`. Our wrapper catches it, writes an `approvals` row, and suspends the Mastra run.
-3. You tap Approve or Deny (a Convex mutation). A resume action reattaches the Composio session and calls `session.execute` with your decision. A denied call never runs, and the agent is told plainly that you denied it.
-4. Every step is an `events` row, so the feed and the receipt are built from what actually happened.
+Use Node 22.12+ and npm. In the first terminal run
 
-Status: the pause/approve/deny loop works end to end from scripts. The local UI starts read-only Slack tasks, streams activity and displays the answer. Approval controls, receipts and public hosting are still planned.
-
-## Local live feed
-
-Use Node 22.12+ and npm. The demo uses synthetic events and needs no API keys or Slack account.
-
-```bash
+```sh
 npm install
 npm run backend
 ```
 
-Wait for anonymous Convex to generate the local client URL and types. Leave it running. In a second terminal, run `npm run dev` and open the URL Vite prints. In a third terminal, run `npm run seed`. Each invocation creates a new demo run and streams six events over seven seconds. Expand an event to inspect the details. The demo ends at a simulated approval request and cannot send a message.
+Once Convex has generated the client types and local settings, use a second terminal.
 
-Run `npm run build` after Convex generates its types to type-check the frontend and build it into `dist/`.
-
-## Run a live task locally
-
-Use an existing Composio connection to a throwaway Slack workspace. With anonymous Convex running, export the four settings listed in `.env.example` in a private shell and run `npm run configure`. This copies supplied settings and the local Mastra storage credential to the anonymous Convex environment. Omitted settings keep their existing values. Repeat when credentials change or you recreate the backend.
-
-Open the app, enter “Which questions still need a reply?” and choose **Run task**. Each live task uses gpt-4.1-mini and can incur API charges. The agent can read up to ten messages from the configured test channel. It cannot send Slack messages. The latest task and answer remain visible after refresh.
-
-Keep the app and backend private. Local queries and task submission have no owner authentication yet. The script-based approval flow still takes credentials as arguments.
-
-## Optional Slack scripts
-
-Use a throwaway Slack workspace only. The Slack toolkit acts as the connected user. If you already have a connection, reuse its identifiers and skip the connection step. You can keep the two identifier exports in a private, ignored `.env.slack.local` and run `source .env.slack.local` in each new script shell. Keep API keys out of the frontend.
-
-```bash
-# 1. Keys and ids, from .env.example, exported in your shell
-export COMPOSIO_API_KEY=...   OPENAI_API_KEY=...   COMPOSIO_USER_ID=my-test-user
-
-# 2. Connect Slack: this prints a Composio connect link. Open it, approve the app in your
-#    throwaway workspace, then re-run the script to confirm the connection is ACTIVE.
-npx tsx scripts/04-live.ts
-
-# 3. Find your test channel id, set TEST_CHANNEL_ID, and run read-only checks (never posts)
-npx tsx scripts/05-live-check.ts
-export TEST_CHANNEL_ID=C...
+```sh
+npm run configure
+npm run dev
 ```
 
-## Try the loop
-- Mock tools, no accounts needed: `npx tsx scripts/02-run.ts "Read the channel then post one reply" approved,denied`
-- Real Slack, deny path (posts nothing): `npx tsx scripts/06-live-run.ts "Read the channel history and reply to the open question" denied`
-- Real Slack, approve path (REALLY posts one labelled test message): `npx tsx scripts/07-approve-test.ts`
+Open the address Vite prints. **Replay** combines a recorded Slack read with a fictional draft and denial. Only the tool names, timings, summaries and count from the read are included. Playback never queries a private run.
 
-## Layout
-- `src/`: React live feed and responsive styles
-- `convex/demo.ts`: internal demo seed and scheduled events
-- `convex/schema.ts`: Mastra tables plus `runs`, `events`, `approvals`, `approvalSecrets`
-- `convex/runs.ts`: mutations and queries (approval secrets are only reachable from internal functions)
-- `convex/agent.ts`: "use node" actions `start`/`resume` (mock tools) and `liveStart`/`liveResume` (real Slack session)
-- `lib/agentLib.ts`: agent, approval wrapper, mock Composio session, output trimming
-- `scripts/`: the runnable checks above
-- `docs/plan.md`, `hackathon.md`, `AGENTS.md`
+To try decisions without a model or Slack account, select **Owner**. On macOS, run `npm run owner` to copy the generated passphrase to the clipboard. Paste it into the password field and select **Unlock**. The passphrase lives in the ignored file `.convex/owner` with owner-only permissions. The browser stores it in session storage until you lock or close that tab.
 
-## Notes
-- Tool output is trimmed before it is stored: a suspended run snapshots about 5.8x the tool output, and Convex records are capped at 1 MiB.
-- Keys are passed to actions as arguments only for local development. Move them to Convex env vars before any deploy.
+Choose **Start rehearsal**. Approve Sam’s and Jo’s replies and deny Lee’s. The receipt should show three completed actions (one simulated read and two simulated sends), one blocked action and zero failures. Open a second local browser window and unlock it to follow the same task. Rehearsal uses the real decision mutation and receipt builder with fictional data.
+
+## Connect a test workspace
+
+Use only a throwaway Slack workspace. The toolkit posts as the connected user. Live runs incur model charges. Keep the development server and anonymous backend private.
+
+1. Export the four values named in `.env.example` in a private shell. If you already have the local test identifiers, `source .env.slack.local` loads those two exports. Keep API keys out of Vite.
+2. For a new test connection only, run `npx tsx scripts/04-live.ts` and authorize the test workspace. Use `scripts/05-live-check.ts` to identify the channel.
+3. Run `npm run configure` again. It copies the supplied settings and local Mastra storage credential to anonymous Convex. Omitted settings keep their earlier values. Reconfigure if the local backend is recreated.
+4. In **Owner**, choose **Read only** to inspect up to ten messages, or **Draft replies** to request a follow-up. Check the exact channel ID and text before approving. **Always allow** also authorizes subsequent sends in that run. **Deny** skips the send entirely.
+
+The live agent uses Mastra and gpt-4.1-mini. Convex stores suspended state via `@mastra/convex`. A local approval pauses each new draft before Composio can execute a send. An approved draft must match the stored channel and text. Composio also requires approval on the send tool. A decision and its scheduled resume commit together. A stale or duplicate decision cannot schedule another resume.
+
+## Receipts and sandbox
+
+`lib/receiptFacts.ts` derives Did, Blocked and Failed from ordered events. Approval alone never counts as a successful send. A deterministic summary is available immediately. Setting the Convex variable `RECEIPT_AI_SUMMARY=yes` enables a separate paid summary for live UI runs. Only the calculated facts go to that request. Counts and lists remain code-generated.
+
+The sandbox is off by default. To enable it, configure `SANDBOX_USER_ID` and `SANDBOX_CHANNEL_ID` for a throwaway Composio connection with fictional messages, supply `COMPOSIO_API_KEY`, and set `RECEIPT_SANDBOX=yes` in Convex. It can read a message count only. Each browser ID gets two requests per hour, with a shared cap of twenty per hour because browser IDs can be reset. No owner channel is used as a fallback.
+
+## Checks
+
+- `npm test` runs offline Mastra approval and receipt tests.
+- `CHECK_LOCAL_STORAGE=yes npm test` exercises Mastra suspend and resume with anonymous Convex storage and mocked providers.
+- `npm run check:local` requires a configured local backend. It verifies access controls, consumes two local sandbox rate-limit slots without calling Slack, and creates a rehearsal with duplicate decision attempts.
+- `npm run build` type-checks and builds the frontend. `npx tsc --noEmit -p tsconfig.json` checks backend and scripts.
+
+The older script checks require local admin access. `scripts/06-live-run.ts` defaults to denial. Only `scripts/07-approve-test.ts` is intended for an explicitly authorized real test post. Never publish the local admin credential, connection links or passphrase.
+
+See [the plan](docs/plan.md) and [build log](hackathon.md).

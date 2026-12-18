@@ -32,6 +32,7 @@
     "configure": "node scripts/configure-local.mjs",
     "test": "tsx --test tests/*.test.ts",
     "check:local": "tsx scripts/check-local.ts",
-    "owner": "pbcopy < .convex/owner"
+    "owner": "pbcopy < .convex/owner",
+    "build:replay": "node scripts/build-replay.mjs"
   }
 }

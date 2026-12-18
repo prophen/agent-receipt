@@ -4,7 +4,7 @@ import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core";
 import { createTool } from "@mastra/core/tools";
 import { ConvexStore } from "@mastra/convex";
-import { ComposioToolInputRequiredError } from "@composio/core";
+import { ComposioToolInputRequiredError, type Composio } from "@composio/core";
 import { MastraProvider } from "@composio/mastra";
 
 export type Hooks = {
@@ -88,6 +88,7 @@ export function buildTools(runId: string, hooks: Hooks, session: any = mockSessi
         const resume = (ctx?.agent?.resumeData ?? ctx?.resumeData) as { approvalId: string } | undefined;
         if (resume) {
           const { status, requestState, questionIds, fullArgs } = await hooks.loadApproval(resume.approvalId);
+          if (!["approved", "always_approved", "denied"].includes(status) || !questionIds.length) throw new Error("Missing decision");
           const decision = status === "denied" ? "deny" : status === "always_approved" ? "always_approve" : "approve";
           const inputResponses = Object.fromEntries(questionIds.map((q) => [q, { action: "accept", content: { decision } }]));
           let r: any;
@@ -122,16 +123,126 @@ export function buildTools(runId: string, hooks: Hooks, session: any = mockSessi
   return tools;
 }
 
-export function buildAgent(opts: { runId: string; hooks: Hooks; deploymentUrl: string; adminKey: string; openaiKey: string; session?: any; toolDefs?: any[]; realTools?: Record<string, any>; instructions?: string }) {
+export function buildAgent(opts: { runId: string; hooks: Hooks; deploymentUrl: string; adminKey: string; openaiKey: string; session?: any; toolDefs?: any[]; realTools?: Record<string, any>; tools?: Record<string, any>; instructions?: string }) {
   const agent = new Agent({
     id: "receipt-agent", name: "receipt-agent",
     instructions: opts.instructions ?? "You help in a Slack channel. If a tool result says USER_DENIED, tell the user plainly that they denied the action and that nothing was done; never blame permissions. Use the tools. When asked to follow up, read the channel history first (channel C_TEST_CHANNEL), then post one short reply message per request. Be brief.",
     model: { id: "openai/gpt-4.1-mini", apiKey: opts.openaiKey } as any,
-    tools: buildTools(opts.runId, opts.hooks, opts.session, opts.toolDefs, opts.realTools),
+    tools: opts.tools ?? buildTools(opts.runId, opts.hooks, opts.session, opts.toolDefs, opts.realTools),
   });
   const mastra = new Mastra({
     agents: { receiptAgent: agent },
     storage: new ConvexStore({ id: "convex-storage", deploymentUrl: opts.deploymentUrl, adminAuthToken: opts.adminKey }),
   });
   return mastra.getAgent("receiptAgent");
+}
+
+export const HISTORY = "SLACK_FETCH_CONVERSATION_HISTORY";
+export const SEND = "SLACK_SEND_MESSAGE";
+type SlackSession = Pick<Awaited<ReturnType<Composio["create"]>>, "execute">;
+type Draft = { channel: string; markdown_text: string };
+
+// No Composio send call, even an approval probe, until the local card is approved.
+// Some sessions remember always_approve and therefore skip the provider form.
+async function sendApproved(session: SlackSession, args: Draft, always: boolean) {
+  try {
+    return await session.execute(SEND, args);
+  } catch (error) {
+    if (!(error instanceof ComposioToolInputRequiredError)) throw error;
+    const requests = Object.entries(error.inputRequests);
+    const [id, form] = requests[0] ?? [];
+    const challenge = z.object({ properties: z.object({ decision: z.object({}) }) });
+    if (requests.length !== 1 || form.mode !== "form" || !challenge.safeParse(form.requestedSchema).success) {
+      throw new Error("Unexpected approval challenge");
+    }
+    return session.execute(SEND, args, {
+      requestState: error.requestState,
+      inputResponses: { [id]: { action: "accept", content: { decision: always ? "always_approve" : "approve" } } },
+    });
+  }
+}
+
+export const DENIED_TEXT = "You denied this message. It wasn’t sent.";
+
+export function slackTools(session: SlackSession, hooks: Hooks, channel: string, resume?: {
+  approvalId: string; deniedPreviews: string[];
+}) {
+  if (!channel) throw new Error("Missing test channel");
+  const state = { pending: false, failed: false, denied: false, resumed: false, always: false };
+  let expectedApproval = resume?.approvalId;
+  const blocked = new Set(resume?.deniedPreviews ?? []);
+  const denied = { successful: false, error: "USER_DENIED: " + DENIED_TEXT + " Do not retry this message." };
+  const history = createTool({
+    id: HISTORY, description: "Read the last ten messages in the test channel.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      await hooks.log({ kind: "tool_call", toolSlug: HISTORY, status: "running", summary: "Reading the Slack test channel" });
+      try {
+        const result = await session.execute(HISTORY, { channel, limit: 10 });
+        const data = result.data as any;
+        const messages = data?.messages ?? data?.data?.messages;
+        if (result.resultType !== "completed" || !Array.isArray(messages)) throw new Error("History unavailable");
+        await hooks.log({ kind: "tool_result", toolSlug: HISTORY, status: "completed",
+          summary: `Read ${messages.length} message${messages.length === 1 ? "" : "s"}` });
+        return trim({ messages: messages.map(({ text, ts }) => ({ text, ts })) });
+      } catch {
+        state.failed = true;
+        await hooks.log({ kind: "tool_result", toolSlug: HISTORY, status: "failed", summary: "Couldn’t read the test channel." });
+        return { successful: false, error: "History unavailable. Stop." };
+      }
+    },
+  });
+
+  const send = createTool({
+    id: SEND, description: "Request approval to post one exact message in the test channel.",
+    inputSchema: z.object({ markdown_text: z.string().min(1).max(3000) }),
+    suspendSchema: z.object({ approvalId: z.string(), message: z.string() }),
+    resumeSchema: z.object({ approvalId: z.string() }),
+    execute: async ({ markdown_text }, ctx) => {
+      const args = { channel, markdown_text };
+      const argsPreview = JSON.stringify(args);
+      const agent = ctx?.agent;
+      const decision = agent?.resumeData ?? ctx?.resumeData;
+      if (state.failed || state.pending || !agent || !markdown_text.trim()) throw new Error("Invalid send");
+      if (decision) {
+        if (!expectedApproval || decision.approvalId !== expectedApproval) throw new Error("Invalid resume");
+        expectedApproval = undefined;
+        const { fullArgs, status } = await hooks.loadApproval(decision.approvalId);
+        if (fullArgs.channel !== channel || fullArgs.markdown_text !== markdown_text) throw new Error("Approval no longer matches this draft");
+        if (status === "denied") {
+          state.resumed = true;
+          blocked.add(argsPreview);
+          state.denied = true;
+          await hooks.log({ kind: "tool_result", toolSlug: SEND, status: "denied", summary: DENIED_TEXT });
+          return denied;
+        }
+        if (status !== "approved" && status !== "always_approved") throw new Error("Missing decision");
+        if (blocked.has(argsPreview)) throw new Error("Message already denied");
+        state.resumed = true;
+        state.always = status === "always_approved";
+      } else {
+        if (blocked.has(argsPreview)) return denied;
+        if (!state.always) state.pending = true;
+        await hooks.log({ kind: "tool_call", toolSlug: SEND, status: "running", summary: "Drafted a Slack message", argsPreview });
+        if (!state.always) {
+          const approvalId = await hooks.createApproval({ toolCallId: agent.toolCallId, toolSlug: SEND,
+            humanMessage: markdown_text, argsPreview, questionIds: [], fullArgs: args });
+          await hooks.log({ kind: "approval_requested", toolSlug: SEND, status: "pending",
+            summary: "Waiting for approval to post in the test channel", argsPreview });
+          return agent.suspend({ approvalId, message: "approval needed" });
+        }
+      }
+      try {
+        const result = await sendApproved(session, args, state.always);
+        if (result.resultType !== "completed" || result.error) throw new Error("Send failed");
+      } catch {
+        state.failed = true;
+        await hooks.log({ kind: "tool_result", toolSlug: SEND, status: "failed", summary: "Couldn’t confirm the Slack send." });
+        return { successful: false, error: "Send unconfirmed. Do not retry." };
+      }
+      await hooks.log({ kind: "tool_result", toolSlug: SEND, status: "completed", summary: "Sent a message to the test channel" });
+      return { successful: true };
+    },
+  });
+  return { state, tools: { [HISTORY]: history, [SEND]: send } };
 }

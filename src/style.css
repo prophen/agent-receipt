@@ -138,3 +138,41 @@ footer { margin-top: 20px; text-align: center; }
   strong { font-size: 15px; }
   .detail { margin-left: 70px; margin-right: 52px; }
 }
+
+.task, .answer {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+.task { margin-bottom: 20px; }
+.task label, .answer h2 { font-size: 16px; font-weight: 650; letter-spacing: -.025em; }
+.task textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 76px;
+  margin: 10px 0 12px;
+  border-radius: 9px;
+  border: 1px solid #b9c9c2;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+}
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.controls button {
+  border: none;
+  border-radius: 9px;
+  padding: 0 18px;
+  min-height: 44px;
+  flex: none;
+  background: #006c51;
+  color: white;
+  font: 600 14px Inter, sans-serif;
+  cursor: pointer;
+}
+.controls button:disabled { background: #e1e9e5; color: #50645c; cursor: default; }
+.task :focus-visible { outline: 2px solid #008569; outline-offset: 2px; }
+#setup:not(:empty), .task [role=alert] { display: block; color: #804312; margin: 12px 0 0; }
+.answer { margin-top: 16px; }
+.answer p { margin: 8px 0 0; white-space: pre-wrap; }

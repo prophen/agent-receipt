@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ConvexProvider, ConvexReactClient, useConvexConnectionState, useQuery } from "convex/react";
+import { ConvexProvider, ConvexReactClient, useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { Check, ChevronDown, CircleAlert, Clock3, MessageSquareText, Pause, ReceiptText, Search, Send, Terminal, X } from "lucide-react";
+import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
 import "./style.css";
@@ -44,6 +45,43 @@ function Step({ event }: { event: Doc<"events"> }) {
   );
 }
 
+function TaskForm({ busy, connected }: { busy: boolean; connected: boolean }) {
+  const submit = useMutation(api.runs.submit);
+  const setup = useQuery(api.runs.setup);
+  const [task, setTask] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const disabled = !connected || busy || sending || setup !== null || !task.trim();
+
+  return (
+    <form className="task" onSubmit={async event => {
+      event.preventDefault();
+      if (disabled) return;
+      setSending(true);
+      setError("");
+      try {
+        await submit({ prompt: task.trim() });
+        setTask("");
+      } catch (err) {
+        setError(err instanceof ConvexError ? String(err.data) : "Couldn’t start the task. Please try again.");
+      } finally {
+        setSending(false);
+      }
+    }}>
+      <label htmlFor="task">Ask the Slack agent</label>
+      <textarea id="task" rows={2} maxLength={500} value={task} disabled={sending}
+        placeholder="Which questions still need a reply?"
+        aria-describedby="scope setup" onChange={event => setTask(event.target.value)} />
+      <div className="controls">
+        <small id="scope">Test channel · Read only · Last 10 messages</small>
+        <button disabled={disabled}>{sending ? "Starting…" : busy ? "Running…" : "Run task"}</button>
+      </div>
+      <small id="setup" aria-live="polite">{setup}</small>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
+
 function App() {
   const { isWebSocketConnected } = useConvexConnectionState();
   const [delayed, setDelayed] = useState(false);
@@ -65,6 +103,8 @@ function App() {
           {isWebSocketConnected ? "Live" : delayed ? "Reconnecting…" : "Connecting…"}
         </span>
       </header>
+      <TaskForm connected={isWebSocketConnected && run !== undefined}
+        busy={run?.status === "queued" || run?.status === "running"} />
       {delayed && (
         <p role="alert">
           Can’t reach Convex. Retrying automatically.
@@ -85,6 +125,9 @@ function App() {
             </div>
             <div className="stub" aria-hidden="true"><div /></div>
           </section>
+          {run.lastText && <section className="answer" aria-live="polite">
+            <h2>Agent response</h2><p>{run.lastText}</p>
+          </section>}
           <div className="heading">
             <h2>Activity</h2>
             <small>Newest first</small>

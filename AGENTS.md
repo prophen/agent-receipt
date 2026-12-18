@@ -12,20 +12,20 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 - M1 is complete. The React feed follows the latest run. Use Owner → Rehearsal to simulate approvals without live calls.
 - M2 is complete. The task form calls `runs.submit`, which schedules `agent.readChannel` against the configured test channel. It only reads history. Use `npm run configure` for local credentials.
 - M3 and M4 are implemented locally. Draft replies pause on the exact message before Composio execution. Rehearsal and mocked Mastra tests cover deny, approve and run-scoped always allow. Receipts use ordered event facts and optional paid summaries.
-- M5 includes documentation, an interactive rehearsal and a recorded local demo. The public replay combines a recorded read with a simulated decision. Live sandbox reads require separate explicit configuration.
+- M5 includes documentation, an interactive rehearsal and a recorded local demo. The public replay shows the verified Dec 18 read, approval pause and denial. Live sandbox reads require separate explicit configuration.
 
 ## Build Break requirements (do not break these)
 - The app uses Convex plus partners whose SDKs are really imported in source: `@composio/core`, `@mastra/core` (and `@composio/mastra`, `@mastra/convex`). Keep real SDK calls in app code; README text does not count.
 - Public GitHub repo: https://github.com/prophen/agent-receipt
-- A live URL (Convex static hosting, *.convex.site). Not deployed yet.
+- Live replay only at https://accurate-boar-505.convex.site/ on a dedicated free Convex team. Keep the full app local.
 - `hackathon.md` at the repo root with the exact header labels in order (Project, Event [write "Build Break"], What it does, Live app, Repo, Frontend, Convex deployment, Components, Partner stack, Convex features, Auth, AI models, Started, Last updated), then "## Partner evidence" and "## Log". Add a Log entry for every work session and update "Last updated" (UTC ISO).
 
 ## Due
 **Sunday Dec 20, 2026, 11:59 PM PT.** Aim to submit by about 6 PM PT.
 
 ## Remaining milestones (details in docs/plan.md section 8)
-- Confirm the live denial path with owner approval for model charges. Only attempt real test posts with explicit owner approval and a matching card.
-- Obtain approval before any cloud work. Publish a safe replay, verify the URL, update the build log and get permission before submitting.
+- Live denial verified Dec 18. Any further model spending or Slack posts need separate approval.
+- The owner authorized the public replay only. Use the isolated build in `scripts/build-replay.mjs` for that target. Get permission before pushing changes or submitting.
 - Keep the optional sandbox off until a dedicated test connection is configured.
 
 ## Rules

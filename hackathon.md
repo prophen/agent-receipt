@@ -3,17 +3,17 @@
 - **Project:** Agent Receipt
 - **Event:** Build Break
 - **What it does:** An approval inbox and plain-English receipt for AI agents: reads go through, anything that posts or sends pauses until a human approves or denies it, with a live feed in Convex.
-- **Live app:** not deployed yet
+- **Live app:** https://accurate-boar-505.convex.site/
 - **Repo:** https://github.com/prophen/agent-receipt
-- **Frontend:** React, TypeScript, Vite and Convex React hooks (local only)
-- **Convex deployment:** local anonymous deployment for development; no cloud deployment yet
+- **Frontend:** React, TypeScript and Vite, with Convex React hooks in the local owner app
+- **Convex deployment:** accurate-boar-505 (public replay only), anonymous local backend for the full app
 - **Components:** none
 - **Partner stack:** convex, composio, mastra
-- **Convex features:** schema, indexes, queries, mutations, internal mutations, actions ("use node"), scheduled functions, realtime queries
+- **Convex features:** schema, indexes, queries, mutations, internal mutations, actions ("use node"), scheduled functions, realtime queries, HTTP actions
 - **Auth:** owner passphrase in Convex environment, public read-only replay
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-18T07:43:25Z
+- **Last updated:** 2026-12-18T08:16:05Z
 
 ## Partner evidence
 
@@ -58,3 +58,8 @@
 - Built event-derived receipts with optional model summaries, a three-reply rehearsal and an opt-in sandbox with browser and global quotas.
 - Passed eight offline tests, the backend type check, the production build and a local integration suite. Verified Mastra suspend and resume with a mock model against local Convex storage.
 - Recorded an 80-second silent rehearsal across desktop and mobile browser layouts. Two approvals and one denial produced three completed actions including the read, one block and zero failures. No real messages were sent.
+
+### 2026-12-18 — Live denial and replay release
+- Ran one authorized gpt-4.1-mini task against the test channel. It read ten messages, paused on the exact draft, and resumed after denial. The receipt showed one completed read, one blocked send and no failures. Nothing was sent.
+- Replaced the simulated replay scene with the six recorded events, omitting channel identifiers and private message history. Adjusted playback timing to leave the draft on screen for review.
+- Published the isolated replay to a free Convex project. Verified its only route is GET / and no environment variables are configured. Checked playback, skip, restart and receipt counts at mobile and desktop widths. No owner or sandbox functions were deployed.

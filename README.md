@@ -2,7 +2,7 @@
 
 Review the exact message an AI agent wants to post to Slack. Approve it from another screen, deny it, or allow the remaining sends in that run. The activity feed updates on both screens. The receipt separates completed actions, blocked messages and failures.
 
-Built for Build Break, December 14–20, 2026. Local development uses anonymous Convex. No public deployment yet.
+Built for Build Break, December 14–20, 2026. [Watch the read-only replay](https://accurate-boar-505.convex.site/). The full owner app runs on anonymous local Convex.
 
 ## Run the app locally
 
@@ -20,7 +20,15 @@ npm run configure
 npm run dev
 ```
 
-Open the address Vite prints. **Replay** combines a recorded Slack read with a fictional draft and denial. Only the tool names, timings, summaries and count from the read are included. Playback never queries a private run.
+Open the address Vite prints. **Replay** shows a recorded test-channel run with a real approval pause and denial. It includes the test draft and event summaries, with adjusted playback timing. It omits channel IDs, message history and credentials. Playback never queries a private run.
+
+## Public release
+
+The public site serves one self-contained page from a dedicated free Convex project. It has no owner login, sandbox, agent endpoints or environment variables. The page works without further network calls after loading.
+
+`npm run build:replay` creates a new temporary project and prints its path. Its only function is a GET handler for the replay. Only use this isolated output for a public release. Never deploy the root app to the replay project. The local build and public page use the same sanitized recording from `lib/recording.ts`.
+
+## Owner access
 
 To try decisions without a model or Slack account, select **Owner**. On macOS, run `npm run owner` to copy the generated passphrase to the clipboard. Paste it into the password field and select **Unlock**. The passphrase lives in the ignored file `.convex/owner` with owner-only permissions. The browser stores it in session storage until you lock or close that tab.
 

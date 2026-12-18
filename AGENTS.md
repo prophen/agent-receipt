@@ -9,7 +9,8 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 - Convex + Mastra + Composio loop: pause on `SLACK_SEND_MESSAGE`, approve/deny, resume from a separate action call. See `convex/agent.ts` (`liveStart`, `liveResume`; `start`, `resume` use mock tools) and `lib/agentLib.ts`.
 - Tables: runs, events, approvals, approvalSecrets (server-only). Public queries: `runs.getRun`, `runs.listEvents`, `runs.listApprovals`. Decision mutation: `runs.decide`.
 - Deny wording is implemented (the tool result says USER_DENIED); verify it in the UI flow.
-- M1 is complete. The read-only React feed follows the latest run. Use `npm run seed` to stream demo events.
+- M1 is complete. The React feed follows the latest run. Use `npm run seed` to stream demo events.
+- M2 is complete. The task form calls `runs.submit`, which schedules `agent.readChannel` against the configured test channel. It only reads history. Use `npm run configure` for local credentials.
 
 ## Build Break requirements (do not break these)
 - The app uses Convex plus partners whose SDKs are really imported in source: `@composio/core`, `@mastra/core` (and `@composio/mastra`, `@mastra/convex`). Keep real SDK calls in app code; README text does not count.
@@ -21,11 +22,10 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 **Sunday Dec 20, 2026, 11:59 PM PT.** Aim to submit by about 6 PM PT.
 
 ## Remaining milestones (details in docs/plan.md section 8)
-2. **M2 Run from the UI:** a task box that creates a run and calls the live action; the feed streams the real agent.
 3. **M3 Approvals UI:** approve / deny / always-allow cards showing the exact message and channel. Calls `runs.decide`, then the resume action. Show the plain denied wording.
 4. **M4 Receipts:** a `receipts` table. Counts and Did/Blocked/Failed lists are computed in code from `events`; the model only writes a 2-3 sentence summary from those facts.
 5. **Live URL safety:** a read-only replay of a recorded run as the default public view, plus a rate-limited sandbox run against a throwaway workspace. Real runs and approvals owner-only (a passphrase in a Convex env var is fine).
-6. **Move secrets:** actions currently take keys as arguments for local dev. Before any deploy, move OpenAI/Composio keys to Convex environment variables.
+6. **Move secrets:** legacy script actions currently take keys as arguments for local dev. Before any deploy, move OpenAI/Composio keys to Convex environment variables.
 7. **M5 Polish:** README and hackathon.md filled in, demo-video support (clean seeded data).
 
 ## Rules

@@ -16,7 +16,7 @@ Built for Build Break (Dec 14-20, 2026).
 3. You tap Approve or Deny (a Convex mutation). A resume action reattaches the Composio session and calls `session.execute` with your decision. A denied call never runs, and the agent is told plainly that you denied it.
 4. Every step is an `events` row, so the feed and the receipt are built from what actually happened.
 
-Status: the pause/approve/deny loop works end to end from scripts. The local UI streams the latest run. Starting runs and deciding approvals from the UI, receipts and public hosting are still planned.
+Status: the pause/approve/deny loop works end to end from scripts. The local UI starts read-only Slack tasks, streams activity and displays the answer. Approval controls, receipts and public hosting are still planned.
 
 ## Local live feed
 
@@ -30,6 +30,14 @@ npm run backend
 Wait for anonymous Convex to generate the local client URL and types. Leave it running. In a second terminal, run `npm run dev` and open the URL Vite prints. In a third terminal, run `npm run seed`. Each invocation creates a new demo run and streams six events over seven seconds. Expand an event to inspect the details. The demo ends at a simulated approval request and cannot send a message.
 
 Run `npm run build` after Convex generates its types to type-check the frontend and build it into `dist/`.
+
+## Run a live task locally
+
+Use an existing Composio connection to a throwaway Slack workspace. With anonymous Convex running, export the four settings listed in `.env.example` in a private shell and run `npm run configure`. This copies supplied settings and the local Mastra storage credential to the anonymous Convex environment. Omitted settings keep their existing values. Repeat when credentials change or you recreate the backend.
+
+Open the app, enter “Which questions still need a reply?” and choose **Run task**. Each live task uses gpt-4.1-mini and can incur API charges. The agent can read up to ten messages from the configured test channel. It cannot send Slack messages. The latest task and answer remain visible after refresh.
+
+Keep the app and backend private. Local queries and task submission have no owner authentication yet. The script-based approval flow still takes credentials as arguments.
 
 ## Optional Slack scripts
 

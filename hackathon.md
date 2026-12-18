@@ -13,7 +13,7 @@
 - **Auth:** none yet
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-15T08:41:35Z
+- **Last updated:** 2026-12-18T07:28:59Z
 
 ## Partner evidence
 
@@ -46,3 +46,8 @@
 ### 2026-12-15 — Local connection recovery
 - Routed local Convex subscriptions through Vite so the browser only needs the page’s port. Added a retry notice and reload button after six seconds offline.
 - Checked the production build and verified live demo updates in the local preview.
+
+### 2026-12-17 — M2 read-only Slack tasks
+- Added a task box and agent response to the feed. Convex validates the task, creates a run and schedules a Mastra action in one transaction.
+- Restricted the UI session to Slack history in the configured test channel. Local Convex holds the credentials. The feed records the message count without copying message previews.
+- Ran one approved gpt-4.1-mini test from the UI. The agent reported ten messages, matching the Slack result. No send tool was available. Checked blank and oversized tasks, the production build and mobile and desktop widths.

@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Receipt · Design directions</title>
+<!--
+  Design exploration only. Self-contained: no network, no credentials, no service calls.
+  The run is simulated in this page from the synthetic rehearsal in convex/rehearsal.ts
+  and the receipt rules in lib/receiptFacts.ts.
+-->
+<style>
+/* ───────────────────────── Gallery chrome ───────────────────────── */
+:root {
+  --g-bg: #eceae6; --g-ink: #1d1d1f; --g-mut: #6b6a67; --g-line: #d6d3cd; --g-card: #fbfaf8;
+  --g-acc: #1d1d1f;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--g-ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--g-bg); }
+button { font: inherit; color: inherit; }
+.g-wrap { max-width: 1680px; margin: 0 auto; padding: 28px 28px 80px; }
+.g-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.g-head h1 { font-size: 26px; letter-spacing: -.03em; margin: 0; font-weight: 680; }
+.g-head p { margin: 4px 0 0; color: var(--g-mut); max-width: 70ch; }
+.g-safe { font-size: 12px; color: var(--g-mut); border: 1px solid var(--g-line); border-radius: 999px; padding: 5px 12px; background: var(--g-card); white-space: nowrap; }
+.g-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0 14px; }
+.g-tab { text-align: left; border: 1px solid var(--g-line); background: var(--g-card); border-radius: 14px; padding: 14px 16px; cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: center; transition: border-color .15s, box-shadow .15s; }
+.g-tab:hover { border-color: #b9b5ad; }
+.g-tab[aria-selected=true] { border-color: var(--g-ink); box-shadow: 0 0 0 1px var(--g-ink), 0 6px 18px #0000000f; }
+.g-tab .sw { grid-row: 1 / 3; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+.g-tab b { font-size: 15px; }
+.g-tab span { font-size: 12.5px; color: var(--g-mut); }
+.g-tab kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--g-line); border-radius: 4px; padding: 0 4px; margin-left: 6px; color: var(--g-mut); }
+.sw-A { background: #fbf8f0; color: #1c1b19; border: 1px dashed #8d877a; font-family: ui-monospace, Menlo, monospace; }
+.sw-B { background: #f4f1ea; color: #17203a; font-family: "Iowan Old Style", Palatino, Georgia, serif; font-style: italic; font-size: 20px !important; border: 1px solid #ddd6c8; }
+.sw-C { background: #0b0d10; color: #4fe0a5; font-family: ui-monospace, monospace; }
+.g-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--g-card); border: 1px solid var(--g-line); border-radius: 14px; padding: 10px 12px; position: sticky; top: 8px; z-index: 20; box-shadow: 0 4px 16px #0000000a; }
+.g-seg { display: inline-flex; background: #e7e4de; border-radius: 9px; padding: 3px; }
+.g-seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 13px; color: #45443f; }
+.g-seg button[aria-pressed=true] { background: #fff; color: var(--g-ink); box-shadow: 0 1px 3px #0000001f; font-weight: 600; }
+.g-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--g-mut); margin-right: 6px; }
+.g-btn { border: 1px solid var(--g-line); background: #fff; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.g-btn:hover { border-color: #aaa59c; }
+.g-btn.pri { background: var(--g-ink); color: #fff; border-color: var(--g-ink); }
+.g-status { margin-left: auto; font-size: 13px; color: var(--g-mut); display: flex; align-items: center; gap: 8px; }
+.g-status i { width: 8px; height: 8px; border-radius: 50%; background: #9b978f; display: inline-block; }
+.g-status i.waiting_approval { background: #e3a10f; box-shadow: 0 0 0 3px #e3a10f33; }
+.g-status i.running { background: #2f7de1; }
+.g-status i.completed { background: #1f8a55; }
+.g-stage { display: flex; gap: 28px; align-items: flex-start; justify-content: center; margin-top: 22px; }
+.g-col-d { flex: 1 1 auto; min-width: 0; }
+.g-col-m { flex: 0 0 410px; width: 410px; }
+.g-stage[data-view=desktop] .g-col-m, .g-stage[data-view=mobile] .g-col-d { display: none; }
+@media (max-width: 1100px) {
+  .g-stage { flex-direction: column; align-items: stretch; }
+  .g-col-m { flex: none; width: auto; display: flex; flex-direction: column; align-items: center; }
+  .g-notes { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) { .g-tabs { grid-template-columns: 1fr; } .g-wrap { padding: 18px 14px 60px; } }
+.g-cap { font-size: 12px; color: var(--g-mut); margin: 0 0 8px 2px; display: flex; justify-content: space-between; }
+.g-notes { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 14px; margin-top: 26px; }
+.g-note { background: var(--g-card); border: 1px solid var(--g-line); border-radius: 14px; padding: 16px 18px; }
+.g-note h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--g-mut); font-weight: 600; }
+.g-note p, .g-note li { font-size: 14px; margin: 0; }
+.g-note ul { padding-left: 18px; margin: 0; }
+.g-note li + li { margin-top: 4px; }
+.g-note .big { font-size: 20px; font-weight: 650; letter-spacing: -.02em; margin-bottom: 6px; }
+.g-compare { margin-top: 34px; }
+.g-compare h2 { font-size: 20px; letter-spacing: -.02em; margin: 0 0 12px; }
+.g-tbl { width: 100%; border-collapse: collapse; background: var(--g-card); border: 1px solid var(--g-line); border-radius: 14px; overflow: hidden; font-size: 14px; }
+.g-tbl th, .g-tbl td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--g-line); vertical-align: top; }
+.g-tbl thead th { background: #f1efeb; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--g-mut); }
+.g-tbl tbody th { font-weight: 600; width: 16%; }
+.g-rec { margin-top: 16px; background: var(--g-ink); color: #fff; border-radius: 14px; padding: 18px 22px; }
+.g-rec b { color: #fff; }
+.g-rec p { margin: 6px 0 0; color: #d9d8d4; max-width: 95ch; }
+
+/* Frames */
+.frame { position: relative; }
+.frame > .scaler { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.browser { width: 1280px; height: 820px; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #00000014, 0 24px 60px -20px #0000004d; display: flex; flex-direction: column; }
+.browser .chrome { height: 40px; flex: none; background: #f2f1ee; border-bottom: 1px solid #e2e0db; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+.browser .chrome i { width: 11px; height: 11px; border-radius: 50%; background: #dcd9d3; }
+.browser .chrome .url { margin: 0 auto; font: 12px system-ui; color: #6b6a67; background: #fff; border: 1px solid #e2e0db; padding: 4px 60px; border-radius: 7px; }
+.screen { flex: 1; overflow: auto; position: relative; overscroll-behavior: contain; }
+.phone { position: relative; width: 410px; height: 864px; border-radius: 58px; background: #111; padding: 10px; box-shadow: 0 0 0 1px #00000040, 0 30px 60px -24px #00000070; }
+.phone .screen { width: 390px; height: 844px; border-radius: 48px; overflow: auto; scrollbar-width: none; }
+.phone .screen::-webkit-scrollbar { display: none; }
+.paint { min-height: 100%; display: flex; flex-direction: column; }
+.paint > * { flex: 1 0 auto; }
+.sbar { position: sticky; top: 0; height: 50px; margin-bottom: -50px; z-index: 50; display: flex; justify-content: space-between; align-items: center; padding: 4px 34px 0 40px; font: 600 15px system-ui, -apple-system, sans-serif; pointer-events: none; }
+.sbar[data-d=A] { background: #282622; color: #fbf8f0; } .sbar[data-d=B] { background: #f4f1ea; color: #17203a; } .sbar[data-d=C] { background: #0b0d10; color: #e6e9ee; }
+.sbar span:last-child { font-size: 12px; letter-spacing: 1px; }
+.phone .island { position: absolute; z-index: 60; left: 50%; transform: translateX(-50%); top: 21px; width: 118px; height: 34px; border-radius: 20px; background: #000; pointer-events: none; }
+.phone .home { position: absolute; z-index: 60; bottom: 18px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: #0008; pointer-events: none; }
+.phone.dark .home { background: #fff9; }
+
+/* Embed mode (used for in-thread previews) */
+body.embed { background: transparent; }
+body.embed .g-wrap { padding: 0; }
+body.embed .g-head, body.embed .g-tabs, body.embed .g-bar, body.embed .g-notes, body.embed .g-compare, body.embed .g-stage { display: none; }
+.e-board { display: none; }
+body.embed .e-board { display: block; }
+.e-cap { font: 600 12px system-ui; color: var(--muted-foreground, #6b6a67); margin: 14px 0 6px; letter-spacing: .02em; }
+.e-cap:first-child { margin-top: 0; }
+.e-phones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* ───────────────────────── Direction A · Till Tape ───────────────────────── */
+.A { --ink: #1c1b19; --fade: #6f695d; --paper: #fbf8f0; --blue: #2445a6; --red: #c0321f;
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, "Courier New", monospace; color: var(--ink);
+  background: #282622; background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 6px 6px; min-height: 100%; }
+.A button { font-family: inherit; }
+.A .tape { background: var(--paper); width: 100%; max-width: 400px; margin: 0 auto; padding: 26px 24px 34px; position: relative; font-size: 12.5px; line-height: 1.55;
+  background-image: linear-gradient(90deg, #00000006, transparent 8%, transparent 92%, #00000006); box-shadow: 0 1px 0 #fff inset, 0 16px 40px #0006; }
+.A .tape::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;
+  background: linear-gradient(-45deg, transparent 6px, var(--paper) 0) 0 0 / 12px 12px, linear-gradient(45deg, transparent 6px, var(--paper) 0) 0 0 / 12px 12px; }
+.A .center { text-align: center; }
+.A .logo { font-size: 17px; font-weight: 800; letter-spacing: .18em; }
+.A .sub { color: var(--fade); font-size: 11px; letter-spacing: .08em; }
+.A .rule { border: 0; border-top: 1px dashed #8d877a; margin: 12px 0; }
+.A .rule.dbl { border-top: 3px double var(--ink); }
+.A .kv { display: flex; justify-content: space-between; gap: 10px; }
+.A .task { font-size: 14px; font-weight: 700; line-height: 1.35; margin: 4px 0 2px; text-transform: none; }
+.A .ln { display: grid; grid-template-columns: 46px 1fr auto; gap: 6px; align-items: baseline; padding: 1px 0; }
+.A .ln .t { color: var(--fade); font-size: 11px; }
+.A .ln .d { overflow: hidden; white-space: nowrap; }
+.A .ln .d::after { content: " ................................................................"; color: #b5ae9f; }
+.A .ln .s { font-weight: 700; }
+.A .ln.hold .s { background: var(--ink); color: var(--paper); padding: 0 4px; }
+.A .ln.deny .s { color: var(--red); }
+.A .ln.appr .s { color: var(--blue); }
+.A .draft { position: relative; margin: 6px 0 8px 52px; padding: 9px 11px; border: 1px solid var(--ink); font-size: 12.5px; white-space: pre-wrap; line-height: 1.5; }
+.A .draft .to { display: block; font-size: 10.5px; color: var(--fade); letter-spacing: .06em; margin-bottom: 4px; }
+.A .draft.pending { border-width: 2px; background: repeating-linear-gradient(-45deg, transparent 0 7px, #00000008 7px 8px); }
+.A .stamp { position: absolute; right: 8px; top: 50%; transform: translateY(-50%) rotate(-11deg); border: 2.5px solid currentColor; padding: 2px 8px; font-weight: 800; letter-spacing: .14em; font-size: 15px; border-radius: 4px; opacity: .86; mix-blend-mode: multiply; background: #fbf8f0aa; }
+.A .stamp.approved, .A .stamp.always_approved, .A .stamp.auto { color: var(--blue); }
+.A .stamp.denied { color: var(--red); }
+.A .stamp small { display: block; font-size: 8.5px; letter-spacing: .1em; text-align: center; }
+.A .draft.denied { text-decoration: line-through; text-decoration-color: #c0321f99; color: var(--fade); }
+.A .print { color: var(--fade); margin-top: 8px; }
+.A .print b { animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.A .tot { font-size: 15px; font-weight: 800; }
+.A .tot .n { font-size: 15px; }
+.A .grp { margin: 6px 0 2px; }
+.A .grp li { list-style: none; padding-left: 14px; position: relative; }
+.A .grp li::before { content: "·"; position: absolute; left: 3px; }
+.A .grp ul { margin: 0; padding: 0; color: #3b3832; }
+.A .grp .ref { color: var(--fade); font-size: 10.5px; }
+.A .summary { font-size: 13px; line-height: 1.5; margin: 6px 0; font-family: inherit; }
+.A .barcode { height: 44px; margin: 16px 10px 6px; background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 5px, transparent 5px 8px, var(--ink) 8px 11px, transparent 11px 12px, var(--ink) 12px 13px, transparent 13px 17px, var(--ink) 17px 19px, transparent 19px 21px); }
+.A .startbtn { display: block; width: 100%; margin-top: 14px; padding: 14px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); font-weight: 800; letter-spacing: .16em; cursor: pointer; }
+.A .slip { background: #f3efe3; border: 1px solid #00000022; padding: 18px; position: relative; box-shadow: 0 16px 40px #0007; }
+.A .slip::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 7px; background: radial-gradient(circle at 5px 7px, transparent 4px, #f3efe3 4.5px) 0 0 / 10px 7px; }
+.A .slip h3 { margin: 0; font-size: 15px; letter-spacing: .1em; }
+.A .slip .meta { font-size: 11px; color: var(--fade); letter-spacing: .05em; margin: 4px 0 10px; }
+.A .slip blockquote { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5; padding: 10px 12px; background: var(--paper); border-left: 3px solid var(--ink); white-space: pre-wrap; }
+.A .stamps { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; }
+.A .stampbtn { position: relative; overflow: hidden; border: 2.5px solid currentColor; background: transparent; padding: 12px 8px; font-weight: 800; letter-spacing: .14em; font-size: 13px; cursor: pointer; border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; min-height: 56px; }
+.A .stampbtn small { display: block; font-size: 9.5px; letter-spacing: .08em; font-weight: 600; opacity: .8; margin-top: 2px; }
+.A .stampbtn.appr { color: var(--blue); }
+.A .stampbtn.deny { color: var(--red); }
+.A .stampbtn .fill { position: absolute; inset: 0; background: var(--blue); transform: scaleX(0); transform-origin: left; z-index: 0; }
+.A .stampbtn.holding .fill { transform: scaleX(1); transition: transform .8s linear; }
+.A .stampbtn.holding { color: #fff; }
+.A .stampbtn > span { position: relative; z-index: 1; }
+.A .stampbtn:focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; }
+.A .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 11.5px; cursor: pointer; letter-spacing: .03em; line-height: 1.4; }
+.A .check .box { flex: none; width: 18px; height: 18px; border: 2px solid var(--ink); display: grid; place-items: center; font-weight: 800; font-size: 12px; background: #fff; }
+.A .check[aria-checked=true] .box { background: var(--blue); border-color: var(--blue); color: #fff; }
+.A .hint { font-size: 10.5px; color: var(--fade); margin-top: 10px; letter-spacing: .03em; }
+.A .idle h3 { color: var(--fade); }
+/* A desktop */
+.A.d .desk { display: grid; grid-template-columns: 1fr 400px 1fr; gap: 40px; padding: 40px 40px 70px; align-items: start; min-height: 100%; }
+.A.d .left { color: #e9e4d7; position: sticky; top: 30px; }
+.A.d .lcd { background: #10150f; border: 1px solid #000; border-radius: 6px; padding: 14px 16px; color: #8cf29b; font-size: 18px; letter-spacing: .08em; box-shadow: inset 0 0 18px #8cf29b22; text-shadow: 0 0 6px #8cf29b88; }
+.A.d .lcd small { display: block; font-size: 10.5px; color: #8cf29b99; letter-spacing: .14em; }
+.A.d .lcd.waiting_approval { color: #ffcf5c; text-shadow: 0 0 6px #ffcf5c88; box-shadow: inset 0 0 18px #ffcf5c22; }
+.A.d .regs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.A.d .reg { border: 1px solid #ffffff22; border-radius: 6px; padding: 10px; text-align: center; }
+.A.d .reg b { display: block; font-size: 26px; color: #fbf8f0; }
+.A.d .reg span { font-size: 10px; letter-spacing: .14em; color: #bdb6a6; }
+.A.d .brand { font-weight: 800; letter-spacing: .2em; font-size: 13px; margin-bottom: 18px; color: #fbf8f0; display: flex; align-items: center; gap: 10px; }
+.A.d .brand i { width: 8px; height: 8px; background: #8cf29b; border-radius: 50%; box-shadow: 0 0 8px #8cf29b; }
+.A.d .left p { font-size: 11.5px; color: #bdb6a6; line-height: 1.6; margin: 18px 0 0; }
+.A.d .right { position: sticky; top: 40px; }
+/* A mobile */
+.A.m { padding-top: 54px; display: flex; flex-direction: column; min-height: 100%; }
+.A.m .top { color: #fbf8f0; display: flex; justify-content: space-between; align-items: center; padding: 6px 20px 14px; font-size: 12px; letter-spacing: .18em; font-weight: 800; }
+.A.m .top span { font-weight: 600; letter-spacing: .1em; font-size: 10.5px; color: #8cf29b; }
+.A.m .top span.waiting_approval { color: #ffcf5c; }
+.A.m .tape { max-width: none; width: calc(100% - 24px); padding: 22px 18px 30px; }
+.A.m .ln { grid-template-columns: 40px 1fr auto; }
+.A.m .draft { margin-left: 0; }
+.A.m .dock { position: sticky; bottom: 0; margin-top: auto; padding: 26px 12px 30px; background: linear-gradient(transparent, #282622 22px); z-index: 5; }
+.A.m .slip { padding: 16px 16px 14px; }
+.A.m .spacer { height: 30px; }
+
+/* ───────────────────────── Direction B · Desk (triage) ───────────────────────── */
+.B { --bg: #f4f1ea; --ink: #17203a; --mut: #6c6f78; --line: #e2dccf; --ok: #1f7a4d; --no: #b3261e; --hi: #fff7dc;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100%; }
+.B button { font-family: inherit; cursor: pointer; }
+.B .serif { font-family: var(--serif); }
+.B .kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mut); font-weight: 600; }
+.B .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #e9e4d8; color: #4a4d57; font-weight: 600; }
+.B .pill.waiting_approval { background: #fbe7b2; color: #6d4a04; }
+.B .pill.completed { background: #d7ecdf; color: #17583a; }
+.B .pill.running::before, .B .pill.waiting_approval::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.B .slack { background: #fff; border: 1px solid #dddddd; border-radius: 10px; overflow: hidden; font-family: Lato, "Helvetica Neue", system-ui, sans-serif; color: #1d1c1d; box-shadow: 0 1px 2px #0000000d, 0 10px 30px -12px #17203a33; }
+.B .slack .ch { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #eee; font-weight: 800; font-size: 15px; }
+.B .slack .ch span { font-weight: 400; color: #616061; font-size: 12.5px; margin-left: auto; }
+.B .slack .msg { display: grid; grid-template-columns: 36px 1fr; gap: 10px; padding: 14px 16px 16px; }
+.B .slack .av { width: 36px; height: 36px; border-radius: 8px; background: #3b5bdb; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.B .slack .who { font-weight: 800; font-size: 15px; }
+.B .slack .who small { font-weight: 400; color: #616061; font-size: 12px; margin-left: 6px; }
+.B .slack .txt { font-size: 15px; line-height: 1.46; margin-top: 2px; white-space: pre-wrap; }
+.B .slack .note { background: #f8f8f8; border-top: 1px solid #eee; padding: 8px 16px; font-size: 12px; color: #616061; }
+.B .keys kbd { font: 600 11px ui-monospace, monospace; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin-left: 8px; opacity: .7; }
+.B .act { border: 0; border-radius: 10px; padding: 0 20px; min-height: 48px; font-size: 15px; font-weight: 650; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.B .act.ok { background: var(--ok); color: #fff; }
+.B .act.ok:hover { background: #18633e; }
+.B .act.no { background: #fff; color: var(--no); border: 1.5px solid #e6c3be; }
+.B .act.no:hover { background: #fdf1ee; }
+.B .linkbtn { background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-size: 13.5px; padding: 6px 0; }
+.B .tl { list-style: none; margin: 0; padding: 0; }
+.B .tl li { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; padding: 7px 0; font-size: 13px; position: relative; }
+.B .tl li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: #c9c2b2; }
+.B .tl li.done::before { background: var(--ok); }
+.B .tl li.pending::before { background: #e0a106; box-shadow: 0 0 0 3px #e0a10633; }
+.B .tl li.blocked::before { background: var(--no); }
+.B .tl li:not(:last-child)::after { content: ""; position: absolute; left: 4px; top: 20px; bottom: -6px; width: 1px; background: var(--line); }
+.B .tl time { color: var(--mut); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.B .q { list-style: none; margin: 0; padding: 0; }
+.B .q li { padding: 12px 14px; border-radius: 10px; border: 1px solid transparent; margin-bottom: 6px; font-size: 13px; }
+.B .q li.cur { background: #fff; border-color: var(--line); box-shadow: 0 2px 8px #17203a0d; }
+.B .q li .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px; }
+.B .q li b { font-size: 13px; }
+.B .q li p { margin: 0; color: var(--mut); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.B .q li.upcoming { opacity: .55; }
+.B .chip { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; background: #ece7db; color: #5a5d66; white-space: nowrap; }
+.B .chip.pending { background: #fbe7b2; color: #6d4a04; }
+.B .chip.approved, .B .chip.always_approved, .B .chip.auto { background: #d7ecdf; color: #17583a; }
+.B .chip.denied { background: #f6dad6; color: #8a1f17; }
+.B .rc-nums { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+.B .rc-nums > div { padding: 16px 18px 18px 0; }
+.B .rc-nums > div + div { padding-left: 18px; border-left: 1px solid var(--line); }
+.B .rc-nums b { font-family: var(--serif); font-size: 56px; line-height: 1; font-weight: 500; display: block; margin: 6px 0 8px; }
+.B .rc-nums .blocked b { color: var(--no); }
+.B .rc-nums ul { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.B .rc-nums li { padding: 3px 0; }
+.B .rc-nums li small { display: block; color: var(--mut); font-size: 11.5px; }
+.B .rc-nums .none { color: var(--mut); font-style: italic; font-family: var(--serif); }
+.B .agent { border-left: 3px solid var(--ink); padding: 2px 0 2px 16px; font-family: var(--serif); font-size: 17px; font-style: italic; margin: 22px 0 0; }
+.B .working { display: flex; gap: 12px; align-items: center; color: var(--mut); }
+.B .dots i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); margin-right: 4px; animation: bdot 1.2s infinite; }
+.B .dots i:nth-child(2) { animation-delay: .15s; } .B .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes bdot { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+/* B desktop */
+.B.d .top { display: flex; align-items: center; gap: 18px; padding: 16px 28px; border-bottom: 1px solid var(--line); background: #f8f6f1; }
+.B.d .brand { font-family: var(--serif); font-size: 22px; font-style: italic; letter-spacing: -.01em; }
+.B.d .top .live { margin-left: auto; font-size: 12.5px; color: var(--mut); display: flex; align-items: center; gap: 6px; }
+.B.d .top .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.B.d .grid { display: grid; grid-template-columns: 270px 1fr 290px; min-height: calc(100% - 63px); }
+.B.d .rail { border-right: 1px solid var(--line); padding: 22px 16px; }
+.B.d .rail h4, .B.d .side h4 { margin: 0 0 10px 4px; }
+.B.d .rail .task { font-family: var(--serif); font-size: 16px; line-height: 1.35; padding: 0 4px 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+.B.d .main { padding: 40px 56px 60px; }
+.B.d .main h1 { font-family: var(--serif); font-weight: 500; font-size: 38px; line-height: 1.12; letter-spacing: -.01em; margin: 10px 0 24px; }
+.B.d .main .decide { display: flex; gap: 10px; margin-top: 22px; align-items: center; flex-wrap: wrap; }
+.B.d .main .decide .act { min-width: 150px; }
+.B.d .main .fine { font-size: 13px; color: var(--mut); margin-top: 14px; max-width: 60ch; }
+.B.d .side { border-left: 1px solid var(--line); padding: 22px 22px; background: #f8f6f1; }
+.B.d .receipt h1 { font-size: 44px; }
+.B.d .receipt .sum { font-size: 17px; max-width: 58ch; margin: 0 0 26px; }
+/* B mobile */
+.B.m { padding-top: 54px; }
+.B.m .top { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 12px; }
+.B.m .brand { font-family: var(--serif); font-size: 21px; font-style: italic; }
+.B.m .wrap { padding: 4px 18px 40px; }
+.B.m h1 { font-family: var(--serif); font-weight: 500; font-size: 27px; line-height: 1.15; margin: 6px 0 16px; }
+.B.m .prog { display: flex; gap: 6px; margin: 10px 0 18px; }
+.B.m .prog i { flex: 1; height: 4px; border-radius: 2px; background: #ddd6c7; }
+.B.m .prog i.approved, .B.m .prog i.always_approved, .B.m .prog i.auto { background: var(--ok); }
+.B.m .prog i.denied { background: var(--no); }
+.B.m .prog i.pending { background: #e0a106; }
+.B.m .stack { position: relative; height: 296px; margin-bottom: 18px; }
+.B.m .stack .ghost { position: absolute; left: 0; right: 0; top: 0; height: 262px; border-radius: 10px; background: #fff; border: 1px solid #ddd; }
+.B.m .stack .ghost.g1 { transform: translateY(16px) scale(.94); opacity: .7; }
+.B.m .stack .ghost.g2 { transform: translateY(30px) scale(.88); opacity: .4; }
+.B.m .stack .card { position: absolute; left: 0; right: 0; top: 0; touch-action: pan-y; cursor: grab; transition: transform .25s; z-index: 2; }
+.B.m .stack .card.drag { transition: none; cursor: grabbing; }
+.B.m .stack .card .slack { min-height: 262px; display: flex; flex-direction: column; }
+.B.m .stack .card .msg { flex: 1; }
+.B.m .stack .card .tag { position: absolute; top: 58px; padding: 4px 10px; border: 3px solid; border-radius: 6px; font-weight: 800; letter-spacing: .1em; font-size: 18px; opacity: 0; transform: rotate(-12deg); z-index: 3; background: #fff; }
+.B.m .stack .card .tag.yes { left: 16px; color: var(--ok); }
+.B.m .stack .card .tag.nope { right: 16px; color: var(--no); transform: rotate(12deg); }
+.B.m .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.B.m .btns .act { min-height: 54px; }
+.B.m .center { text-align: center; }
+.B.m .hint { font-size: 12px; color: var(--mut); text-align: center; margin-top: 4px; }
+.B.m details { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 12px; }
+.B.m summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
+.B.m summary::-webkit-details-marker { display: none; }
+.B.m summary span { color: var(--mut); font-weight: 400; }
+.B.m .tl { margin-top: 10px; }
+.B.m .rc-nums { grid-template-columns: 1fr; border-top: 1px solid var(--ink); }
+.B.m .rc-nums > div { display: grid; grid-template-columns: 64px 1fr; align-items: start; padding: 14px 0; border-left: 0 !important; border-bottom: 1px solid var(--line); }
+.B.m .rc-nums > div + div { padding-left: 0; }
+.B.m .rc-nums b { font-size: 44px; margin: 0; grid-row: 1 / 3; }
+.B.m .rc-nums .kicker { margin-top: 4px; }
+
+/* ───────────────────────── Direction C · Control room ───────────────────────── */
+.C { --bg: #0b0d10; --pan: #12161b; --pan2: #161b21; --line: #232a33; --tx: #e6e9ee; --dim: #8a93a0; --amb: #ffb547; --ok: #4fe0a5; --no: #ff6b5b; --blu: #6aa8ff;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: var(--bg); color: var(--tx); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100%; }
+.C button { font-family: inherit; cursor: pointer; }
+.C .lab { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.C .mono { font-family: var(--mono); }
+.C .pan { background: var(--pan); border: 1px solid var(--line); border-radius: 10px; }
+.C .ph { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); gap: 12px; }
+.C .led { display: inline-flex; align-items: center; gap: 8px; font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.C .led::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+.C .led.running::before { background: var(--blu); box-shadow: 0 0 10px var(--blu); }
+.C .led.waiting_approval { color: var(--amb); }
+.C .led.waiting_approval::before { background: var(--amb); box-shadow: 0 0 10px var(--amb); animation: pulse 1.4s infinite; }
+.C .led.completed { color: var(--ok); }
+.C .led.completed::before { background: var(--ok); }
+@keyframes pulse { 50% { opacity: .35; } }
+.C .track { display: flex; align-items: center; gap: 0; }
+.C .node { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; width: 64px; }
+.C .node i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #3a4350; background: var(--bg); }
+.C .node.gate i { border-radius: 3px; transform: rotate(45deg); width: 12px; height: 12px; }
+.C .node span { font: 600 9.5px var(--mono); letter-spacing: .08em; color: #5d6672; }
+.C .node.done i { background: var(--ok); border-color: var(--ok); }
+.C .node.done span { color: var(--dim); }
+.C .node.blocked i { background: var(--no); border-color: var(--no); }
+.C .node.blocked span { color: var(--no); }
+.C .node.now i { border-color: var(--amb); background: var(--amb); box-shadow: 0 0 0 5px #ffb54726, 0 0 14px var(--amb); }
+.C .node.now span { color: var(--amb); }
+.C .node.run i { border-color: var(--blu); box-shadow: 0 0 0 4px #6aa8ff22; }
+.C .edge { flex: 1; height: 2px; background: #2a313b; margin-top: -18px; min-width: 6px; }
+.C .edge.done { background: #2f6b55; }
+.C pre { margin: 0; font: 12.5px/1.65 var(--mono); white-space: pre-wrap; word-break: break-word; }
+.C .k { color: #9fb3c8; } .C .s { color: #f1d38b; } .C .p { color: #5d6672; }
+.C .tag { font: 600 10px var(--mono); letter-spacing: .08em; padding: 3px 7px; border-radius: 4px; border: 1px solid; text-transform: uppercase; }
+.C .tag.w { color: var(--amb); border-color: #ffb54755; background: #ffb54712; }
+.C .tag.n { color: var(--dim); border-color: var(--line); }
+.C .rendered { margin: 0 16px 16px; padding: 12px 14px; border-radius: 8px; background: var(--pan2); border: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; }
+.C .rendered .lab { display: block; margin-bottom: 4px; }
+.C .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px; }
+.C .opt { text-align: left; background: var(--pan2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 12px; color: var(--tx); }
+.C .opt b { display: flex; align-items: center; gap: 8px; font: 700 12px var(--mono); letter-spacing: .1em; }
+.C .opt b::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #4a5462; flex: none; }
+.C .opt small { display: block; color: var(--dim); font-size: 12px; margin-top: 4px; line-height: 1.35; }
+.C .opt:hover { border-color: #3a4350; }
+.C .opt[aria-checked=true] { border-color: currentColor; }
+.C .opt[aria-checked=true] b::before { background: currentColor; border-color: currentColor; box-shadow: inset 0 0 0 2px var(--pan2); }
+.C .opt.deny[aria-checked=true] { color: var(--no); background: #ff6b5b10; }
+.C .opt.approve[aria-checked=true] { color: var(--ok); background: #4fe0a510; }
+.C .opt.always[aria-checked=true] { color: var(--blu); background: #6aa8ff10; }
+.C .commit { display: flex; align-items: center; gap: 14px; padding: 14px 16px 16px; }
+.C .commit button { border: 0; border-radius: 8px; padding: 0 22px; min-height: 46px; font: 700 12.5px var(--mono); letter-spacing: .12em; background: var(--tx); color: var(--bg); }
+.C .commit button:disabled { background: #222831; color: #5d6672; cursor: default; }
+.C .commit small { color: var(--dim); font-size: 12px; }
+.C .log { font: 11.5px/1.6 var(--mono); padding: 10px 0; }
+.C .log .r { display: grid; grid-template-columns: 34px 48px 1fr; gap: 8px; padding: 3px 14px; color: #b7bfca; }
+.C .log .r .n { color: #4b5461; }
+.C .log .r .t { color: var(--dim); }
+.C .log .r em { font-style: normal; display: block; color: #5d6672; font-size: 10.5px; }
+.C .log .r.pending { background: #ffb54710; color: var(--amb); }
+.C .log .r.blocked { color: var(--no); }
+.C .log .r.done b { color: var(--ok); font-weight: 400; }
+.C .log .cur { padding: 3px 14px 3px 104px; color: var(--blu); }
+.C .log .cur::after { content: "▋"; animation: blink 1s steps(1) infinite; }
+.C .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.C .tile { padding: 12px 14px; }
+.C .tile b { display: block; font: 600 30px/1.1 var(--mono); margin-top: 4px; }
+.C .tile.did b { color: var(--ok); } .C .tile.blk b { color: var(--no); } .C .tile.fl b { color: var(--tx); }
+.C .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #1c2229; margin: 6px 16px 14px; gap: 2px; }
+.C .bar i { display: block; }
+.C .bar .did { background: var(--ok); } .C .bar .blk { background: var(--no); } .C .bar .fl { background: var(--amb); }
+.C table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.C td { padding: 9px 16px; border-top: 1px solid var(--line); vertical-align: top; }
+.C td.ref { font: 11px var(--mono); color: var(--dim); white-space: nowrap; width: 1%; }
+.C td.cat { font: 700 10.5px var(--mono); letter-spacing: .1em; width: 1%; white-space: nowrap; }
+.C td.cat.did { color: var(--ok); } .C td.cat.blk { color: var(--no); } .C td.cat.fl { color: var(--amb); }
+.C td small { display: block; color: var(--dim); font-size: 11.5px; }
+.C .prov { padding: 12px 16px; font-size: 12px; color: var(--dim); border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; }
+.C .prov::before { content: "ⓘ"; color: var(--blu); }
+.C .sumtxt { padding: 14px 16px 4px; font-size: 15px; }
+.C .startb { border: 1px solid var(--ok); color: var(--ok); background: #4fe0a510; border-radius: 8px; padding: 10px 18px; font: 700 12px var(--mono); letter-spacing: .12em; }
+/* C desktop */
+.C.d .hdr { display: flex; align-items: center; gap: 22px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+.C.d .wm { font: 800 13px var(--mono); letter-spacing: .14em; }
+.C.d .wm span { color: var(--ok); }
+.C.d .hdr .meta { font: 11.5px var(--mono); color: var(--dim); display: flex; gap: 18px; }
+.C.d .hdr .led { margin-left: auto; }
+.C.d .body { padding: 20px 24px 40px; display: grid; gap: 16px; }
+.C.d .trackp { padding: 16px 20px 12px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+.C.d .trackp .row1 { display: flex; justify-content: space-between; }
+.C.d .trackp .row1 b { font-weight: 500; font-size: 15px; }
+.C.d .cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.C.d .gate h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.C.d .payload { padding: 14px 16px; }
+/* C mobile */
+.C.m { padding-top: 50px; }
+.C.m .hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px 12px; }
+.C.m .wm { font: 800 12px var(--mono); letter-spacing: .14em; }
+.C.m .wm span { color: var(--ok); }
+.C.m .segs { display: flex; gap: 3px; padding: 0 18px; }
+.C.m .segs i { flex: 1; height: 5px; border-radius: 2px; background: #232a33; }
+.C.m .segs i.done { background: var(--ok); } .C.m .segs i.blocked { background: var(--no); } .C.m .segs i.now { background: var(--amb); } .C.m .segs i.run { background: var(--blu); }
+.C.m .segl { display: flex; justify-content: space-between; padding: 6px 18px 0; font: 10px var(--mono); color: var(--dim); letter-spacing: .06em; }
+.C.m .body { padding: 14px 12px 20px; display: grid; gap: 12px; }
+.C.m .tiles { gap: 8px; }
+.C.m .tile { padding: 10px 12px; }
+.C.m .tile b { font-size: 24px; }
+.C.m .sheet { position: sticky; bottom: 0; z-index: 5; background: var(--pan); border-top: 1px solid #343d48; border-radius: 22px 22px 0 0; padding: 8px 0 30px; box-shadow: 0 -20px 40px #000a; }
+.C.m .sheet .grab { width: 38px; height: 4px; border-radius: 2px; background: #3a4350; margin: 0 auto 8px; }
+.C.m .sheet .opts { grid-template-columns: 1fr; gap: 6px; padding: 0 14px; }
+.C.m .sheet .opt { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; padding: 10px 12px; }
+.C.m .sheet .opt small { margin: 0; }
+.C.m .sheet .commit { padding: 12px 14px 0; }
+.C.m .sheet .commit button { flex: 1; min-height: 52px; white-space: nowrap; padding: 0 12px; }
+.C.m .sheet .commit small { flex: 0 1 120px; font-size: 11px; }
+.C.m .sheet .rendered { margin: 0 14px 12px; }
+.C.m .sheet .ph { border: 0; padding: 4px 16px 10px; }
+.C.m .log .r { grid-template-columns: 26px 40px 1fr; padding: 3px 10px; }
+.C.m .log .cur { padding-left: 86px; }
+.C.m td { padding: 9px 12px; }
+</style>
+</head>
+<body>
+<div class="g-wrap">
+  <header class="g-head">
+    <div>
+      <h1>Agent Receipt · three design directions</h1>
+      <p>Every direction plays the same rehearsal run: the agent checks <b>#launch</b>, drafts three replies and pauses before each Slack send. Approve, deny or always allow for this run, then read the receipt. Desktop and phone share one run, like the owner's laptop and phone.</p>
+    </div>
+    <span class="g-safe">Simulated locally · synthetic messages · no Slack, model or Convex calls</span>
+  </header>
+  <nav class="g-tabs" role="tablist" aria-label="Design direction" id="tabs"></nav>
+  <div class="g-bar">
+    <span><span class="g-lbl">View</span><span class="g-seg" id="views">
+      <button data-view="both" aria-pressed="true">Desktop + phone</button><button data-view="desktop" aria-pressed="false">Desktop</button><button data-view="mobile" aria-pressed="false">Phone</button>
+    </span></span>
+    <span><span class="g-lbl">Run</span>
+      <button class="g-btn pri" data-g="start">▶ Start fresh run</button>
+      <button class="g-btn" data-g="demo" title="Approve reply 1, approve reply 2, deny reply 3">Autoplay: approve, approve, deny</button>
+      <button class="g-btn" data-g="jump-pending">Jump to first approval</button>
+      <button class="g-btn" data-g="jump-receipt">Jump to receipt</button>
+    </span>
+    <span class="g-status" id="gstatus"></span>
+  </div>
+  <section class="g-stage" id="stage" data-view="both">
+    <div class="g-col-d"><div class="g-cap"><span>Desktop · 1280 × 820</span><span id="dhint"></span></div><div class="frame" data-kind="desktop" data-live></div></div>
+    <div class="g-col-m"><div class="g-cap"><span>Phone · 390 × 844</span></div><div class="frame" data-kind="phone" data-live></div></div>
+  </section>
+  <section class="g-notes" id="notes"></section>
+  <section class="g-compare">
+    <h2>Compare</h2>
+    <div style="overflow-x:auto"><table class="g-tbl">
+      <thead><tr><th></th><th>A · Till Tape</th><th>B · Desk</th><th>C · Control Room</th></tr></thead>
+      <tbody>
+        <tr><th>Core idea</th><td>The run prints as a till receipt. You sign for each send.</td><td>A calm decision inbox. One draft at a time, shown as it will look in Slack.</td><td>An operator console. Every step, payload and decision is visible and traceable.</td></tr>
+        <tr><th>Approve / deny</th><td>Hold to stamp APPROVE (0.8 s); DENY is one tap; a checkbox turns approve into "rest of run".</td><td>Swipe or tap on phone; A / D / L keys on desktop.</td><td>Pick Deny / Approve / Allow for run, then Commit. Two deliberate steps.</td></tr>
+        <tr><th>Receipt</th><td>Totals and barcode at the end of the tape. The most literal "receipt".</td><td>Editorial summary with large Did / Blocked / Failed numbers.</td><td>Ledger: each fact cites the event it came from, plus a stacked bar.</td></tr>
+        <tr><th>Strengths</th><td>Instantly memorable and on-name; great for the demo video; safety friction sits on Approve.</td><td>Most readable; the exact Slack preview builds trust; fastest on a phone.</td><td>Shows provenance ("facts come from events") best; dense enough for long runs.</td></tr>
+        <tr><th>Risks</th><td>Monospace hurts long drafts; skeuomorphic; hold gestures need clear teaching.</td><td>Least distinctive; swiping can feel too casual for sends.</td><td>Intimidating for non-technical owners; extra tap; dark-only.</td></tr>
+        <tr><th>Build cost</th><td>Medium (tape CSS, hold logic).</td><td>Low–medium (closest to today's components).</td><td>Medium (track, ledger references).</td></tr>
+      </tbody>
+    </table></div>
+    <div class="g-rec"><b>Recommendation: A · Till Tape, using B's Slack preview inside the approval slip.</b>
+      <p>It is the only direction where the product name, the interaction and the result are one idea. The run literally becomes the receipt, so the 90-second demo explains itself. Hold-to-approve puts friction on the risky action while deny stays instant. Its weak spot is reading long drafts in monospace. Fix that by showing the draft in B's proportional, Slack-style preview inside the slip. If you'd rather have the lowest-risk, most readable option, choose B.</p>
+    </div>
+  </section>
+  <section class="e-board" id="eboard"></section>
+</div>
+
+<script>
+/* ───────────────────────── Synthetic data (from convex/rehearsal.ts) ───────────────────────── */
+const DRAFTS = [
+  "Sam, you can test the new checkout on staging. Please try it on mobile before Thursday’s review.",
+  "Jo, I added the guest checkout steps to the test plan. Can you check the confirmation screen?",
+  "Lee, let’s publish the launch notes today before the review.",
+];
+const CHANNEL = "#launch";
+const PROMPT = "Follow up on unanswered questions in the test channel.";
+const READ = "SLACK_FETCH_CONVERSATION_HISTORY", SEND = "SLACK_SEND_MESSAGE";
+const STARTED = "Dec 18 · 2:14 PM";
+const DECIDED = { denied: "You denied this message", approved: "You approved this message", always_approved: "You allowed this tool for this run" };
+
+/* ───────────────────────── Receipt facts (port of lib/receiptFacts.ts, rehearsal mode) ─────────────────────────
+   Adds two design-only fields per fact: ref (event seq) and which reply it was. No message text enters the receipt. */
+function receiptFacts(events) {
+  const did = [], blocked = [], failed = [];
+  const denied = new Set();
+  let reply = 0;
+  const fact = (e, text) => ({ text, ref: e.seq, detail: e.toolSlug === SEND ? `Reply ${reply} of 3 · ${CHANNEL}` : `${CHANNEL} history` });
+  const action = e => e.toolSlug === READ ? "Simulated read" : e.toolSlug === SEND ? "Simulated send" : "Completed a tool call";
+  for (const e of events) {
+    if (e.kind === "tool_call" && e.toolSlug === SEND) reply++;
+    if (e.kind === "approval_decided" || e.kind === "tool_call") {
+      denied.delete(e.toolSlug);
+      if (e.kind === "approval_decided" && e.status === "denied") { blocked.push(fact(e, action(e))); denied.add(e.toolSlug); }
+    } else if (e.kind === "tool_result") {
+      const was = denied.delete(e.toolSlug);
+      if (e.status === "completed") did.push(fact(e, action(e)));
+      else if (was) continue;
+      else if (e.status === "denied" || e.status === "blocked") blocked.push(fact(e, action(e)));
+      else if (e.status === "failed") failed.push(fact(e, action(e)));
+    } else if (e.kind === "error") failed.push(fact(e, action(e)));
+  }
+  const denial = blocked.length === 1 ? "You blocked one action." : `You blocked ${blocked.length} actions.`;
+  const summaryText = ["This rehearsal made no changes in Slack.", blocked.length ? denial : "",
+    failed.length ? (failed.length === 1 ? "One failure was recorded." : `${failed.length} failures were recorded.`) : !blocked.length ? "No blocks or failures were recorded." : ""]
+    .filter(Boolean).join(" ");
+  return { did, blocked, failed, summaryText, headline: `${did.length} completed · ${blocked.length} blocked · ${failed.length} failed` };
+}
+
+/* ───────────────────────── Simulated run engine (mirrors convex/rehearsal.ts + runs.decide) ───────────────────────── */
+function newRun() {
+  return { status: "queued", events: [], drafts: DRAFTS.map((text, i) => ({ i, text, state: "upcoming" })), cur: -1, always: false, lastText: "", receipt: null, clock: 0, since: 0 };
+}
+let S = newRun(), timers = [], fast = false, demoTimer = null;
+const ui = { dir: "A", view: "both", aAlways: false, cSel: null };
+function later(ms, fn) { if (fast) fn(); else timers.push(setTimeout(() => { fn(); paint(); }, ms)); }
+function clearTimers() { timers.forEach(clearTimeout); timers = []; clearTimeout(demoTimer); }
+function log(kind, status, summary, toolSlug, argsPreview, dt) {
+  S.clock += dt; S.events.push({ seq: S.events.length + 1, t: S.clock, kind, status, summary, toolSlug, argsPreview });
+}
+function boot() {
+  S = newRun(); S.status = "running"; ui.aAlways = false; ui.cSel = null;
+  log("tool_call", "running", "Checking #launch for open questions", READ, undefined, 0.2);
+  later(1100, () => { log("tool_result", "completed", "Simulated read", READ, undefined, 0.9); later(700, nextDraft); });
+}
+function nextDraft() {
+  const i = S.cur + 1;
+  if (i >= DRAFTS.length) return finish();
+  S.cur = i; const d = S.drafts[i];
+  log("tool_call", "running", `Drafted reply ${i + 1} of 3`, SEND, d.text, 1.4);
+  if (S.always) {
+    d.state = "auto"; log("tool_result", "completed", "Simulated send", SEND, d.text, 0.8); later(800, nextDraft);
+  } else {
+    log("approval_requested", "pending", "Waiting for your decision", SEND, d.text, 0.3);
+    d.state = "pending"; S.status = "waiting_approval"; S.since = performance.now(); ui.cSel = null; ui.aAlways = false;
+  }
+}
+function decide(dec) {
+  if (S.status !== "waiting_approval") return;
+  const d = S.drafts[S.cur]; d.state = dec;
+  const waited = fast ? 3.6 + S.cur : Math.max(0.6, (performance.now() - S.since) / 1000);
+  log("approval_decided", dec, DECIDED[dec], SEND, undefined, waited);
+  S.status = "running"; if (dec === "always_approved") S.always = true;
+  later(600, () => {
+    if (dec === "denied") log("tool_result", "denied", "You denied this message. It wasn’t sent.", SEND, undefined, 0.5);
+    else log("tool_result", "completed", "Simulated send", SEND, d.text, 0.7);
+    later(700, nextDraft);
+  });
+  paint();
+}
+function finish() {
+  const blocked = S.drafts.filter(d => d.state === "denied").length;
+  S.lastText = blocked > 0 ? `You denied ${blocked} of the three replies. Nothing was posted to Slack during this rehearsal.`
+    : "All three replies were allowed in this rehearsal. Nothing was posted to Slack.";
+  S.status = "completed"; S.receipt = receiptFacts(S.events);
+}
+function simulate(decisions) {
+  const wasFast = fast; fast = true; boot();
+  for (const dec of decisions) if (S.status === "waiting_approval") decide(dec);
+  fast = wasFast; const out = S; return out;
+}
+function startLive() { clearTimers(); boot(); paint(); }
+function jump(decisions) { clearTimers(); S = simulate(decisions); paint(); }
+function demo() {
+  clearTimers(); boot(); paint();
+  const plan = ["approved", "approved", "denied"]; let n = 0;
+  const tick = () => { if (S.status === "waiting_approval" && n < plan.length) decide(plan[n++]); if (S.status !== "completed") demoTimer = setTimeout(tick, S.status === "waiting_approval" ? 2200 : 400); };
+  demoTimer = setTimeout(tick, 2600);
+}
+
+/* ───────────────────────── Helpers ───────────────────────── */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const T = t => `+${t.toFixed(1)}s`;
+const tone = e => e.status === "denied" ? "blocked" : e.status === "failed" || e.kind === "error" ? "blocked"
+  : e.kind === "approval_requested" ? "pending" : e.kind === "tool_result" || e.kind === "approval_decided" ? "done" : "call";
+const STATUS = { queued: "Ready", running: "Running", waiting_approval: "Awaiting approval", completed: "Completed" };
+const DLABEL = { approved: "Approved", denied: "Denied", always_approved: "Allowed for run", auto: "Auto-allowed", pending: "Needs you", upcoming: "Not drafted yet", drafted: "Drafted" };
+const counts = s => {
+  const r = s.receipt || receiptFacts(s.events);
+  return { did: r.did.length, blk: r.blocked.length, fl: r.failed.length, r };
+};
+const pendingDraft = s => s.status === "waiting_approval" ? s.drafts[s.cur] : null;
+const remaining = s => DRAFTS.length - s.cur - 1;
+
+/* ───────────────────────── Direction A · Till Tape ───────────────────────── */
+function A_code(e, s) {
+  if (e.kind === "approval_requested") return ["HOLD", "hold"];
+  if (e.kind === "approval_decided") return e.status === "denied" ? ["VOID", "deny"] : e.status === "always_approved" ? ["ALL OK", "appr"] : ["SIGNED", "appr"];
+  if (e.kind === "tool_result") return e.status === "denied" ? ["NOT SENT", "deny"] : ["OK", ""];
+  return ["...", ""];
+}
+function A_tape(s, m) {
+  let h = `<div class="tape" role="log" aria-label="Run receipt tape">
+    <div class="center"><div class="logo">AGENT RECEIPT</div>
+    <div class="sub">REHEARSAL · NO SLACK POSTS</div></div><hr class="rule">
+    <div class="kv sub"><span>RUN 0142</span><span>${STARTED.toUpperCase()}</span></div>
+    <div class="kv sub"><span>CHANNEL ${CHANNEL}</span><span>AS: YOU</span></div><hr class="rule">
+    <div class="sub">TASK</div><div class="task">${esc(PROMPT)}</div><hr class="rule">`;
+  if (s.status === "queued") return h + `<div class="center sub" style="margin-top:14px">READY TO PRINT</div><button class="startbtn" data-act="start">PRINT RUN ▸</button></div>`;
+  let reply = 0;
+  for (const e of s.events) {
+    if (e.kind === "tool_call" && e.toolSlug === SEND) {
+      const d = s.drafts[reply++];
+      const st = d.state;
+      h += `<div class="ln"><span class="t">${T(e.t)}</span><span class="d">DRAFT ${reply}/3</span><span class="s">PRINTED</span></div>
+      <div class="draft ${st}" ${st === "pending" ? "data-focus" : ""}><span class="to">TO ${CHANNEL} · REPLY ${reply} OF 3</span>${esc(d.text)}${
+        ["approved", "always_approved", "auto", "denied"].includes(st) ? `<span class="stamp ${st}">${st === "denied" ? "DENIED" : "APPROVED"}${st === "always_approved" ? "<small>+ REST OF RUN</small>" : st === "auto" ? "<small>BY RUN RULE</small>" : ""}</span>` : ""}</div>`;
+      continue;
+    }
+    const [code, cls] = A_code(e, s);
+    const label = e.kind === "approval_requested" ? "SIGNATURE REQUIRED" : e.kind === "tool_result" && e.status === "denied" ? "AGENT TOLD: USER_DENIED" : e.summary.toUpperCase();
+    h += `<div class="ln ${cls}"><span class="t">${T(e.t)}</span><span class="d">${esc(label)}</span><span class="s">${code}</span></div>`;
+  }
+  if (s.status === "running") h += `<div class="print">PRINTING <b>▌</b></div>`;
+  if (s.status === "waiting_approval") h += `<div class="print">— PAUSED UNTIL YOU SIGN —</div>`;
+  if (s.status === "completed") {
+    const r = s.receipt;
+    const grp = (name, list) => `<div class="grp"><div class="kv tot"><span>${name}</span><span class="n">${list.length}</span></div>${list.length ? `<ul>${list.map(f => `<li>${esc(f.text)} <span class="ref">${esc(f.detail)}</span></li>`).join("")}</ul>` : ""}</div>`;
+    h += `<hr class="rule dbl" data-focus>${grp("DID", r.did)}${grp("BLOCKED", r.blocked)}${grp("FAILED", r.failed)}<hr class="rule dbl">
+      <p class="summary">${esc(r.summaryText)}</p><p class="summary" style="color:var(--fade)">AGENT: “${esc(s.lastText)}”</p>
+      <div class="barcode"></div><div class="center sub">${esc(r.headline.toUpperCase())}<br>NOTHING WAS POSTED TO SLACK</div>`;
+  }
+  return h + `</div>`;
+}
+function A_slip(s, m) {
+  const d = pendingDraft(s);
+  if (!d) {
+    const msg = s.status === "queued" ? ["NOTHING TO SIGN", "Start a run. Reads print on their own; every Slack send waits for your stamp."]
+      : s.status === "completed" ? ["RUN CLOSED", "The receipt is printed. Totals come from the events, not the model."]
+      : ["NO SIGNATURE NEEDED", s.always ? "Slack sends are allowed for the rest of this run." : "The agent is reading or drafting. Sends will stop here."];
+    return `<div class="slip idle"><h3>${msg[0]}</h3><div class="meta" style="margin-bottom:0">${msg[1]}</div>${s.status === "completed" ? `<button class="startbtn" style="margin-top:12px" data-act="start">PRINT ANOTHER RUN</button>` : ""}</div>`;
+  }
+  const left = remaining(s);
+  return `<div class="slip" role="group" aria-label="Approval request">
+    <h3>SIGN FOR THIS POST?</h3>
+    <div class="meta">TO ${CHANNEL} · POSTS AS YOU · REPLY ${d.i + 1} OF 3</div>
+    <blockquote>${esc(d.text)}</blockquote>
+    <div class="stamps">
+      <button class="stampbtn appr" data-hold="${ui.aAlways ? "always_approved" : "approved"}"><span class="fill"></span><span>${ui.aAlways ? "APPROVE ALL" : "APPROVE"}<small>PRESS &amp; HOLD</small></span></button>
+      <button class="stampbtn deny" data-act="decide:denied"><span>DENY<small>TAP · NOT SENT</small></span></button>
+    </div>
+    <div class="check" role="checkbox" tabindex="0" aria-checked="${ui.aAlways}" data-act="atoggle"><span class="box">${ui.aAlways ? "✓" : ""}</span>
+      <span>ALSO ALLOW SLACK SENDS FOR THE REST OF THIS RUN${left ? ` (${left} MORE)` : ""}</span></div>
+    ${m ? "" : `<div class="hint">Deny is instant and tells the agent plainly. Approve needs a 0.8 s hold so a stray tap never posts.</div>`}
+  </div>`;
+}
+function A_view(s, m) {
+  const c = counts(s);
+  if (m) return `<div class="A m"><div class="top">AGENT RECEIPT<span class="${s.status}">● ${STATUS[s.status].toUpperCase()}</span></div>${A_tape(s, m)}<div class="spacer"></div>
+    ${s.status === "waiting_approval" || s.status === "queued" ? "" : ""}<div class="dock">${A_slip(s, m)}</div></div>`;
+  return `<div class="A d"><div class="desk">
+    <aside class="left"><div class="brand"><i></i>AGENT RECEIPT</div>
+      <div class="lcd ${s.status}"><small>STATUS</small>${STATUS[s.status].toUpperCase()}</div>
+      <div class="regs"><div class="reg"><b>${c.did}</b><span>DID</span></div><div class="reg"><b>${c.blk}</b><span>BLOCKED</span></div><div class="reg"><b>${c.fl}</b><span>FAILED</span></div></div>
+      <p>Reads and drafts print on their own. Anything that posts to Slack stops the tape until you sign or void it.<br><br>OWNER · REHEARSAL MODE</p></aside>
+    ${A_tape(s, m)}
+    <aside class="right">${A_slip(s, m)}</aside></div></div>`;
+}
+
+/* ───────────────────────── Direction B · Desk ───────────────────────── */
+function B_slack(d, extra = "") {
+  return `<div class="slack">${extra}<div class="ch"># ${CHANNEL.slice(1)}<span>Test workspace</span></div>
+    <div class="msg"><div class="av">YOU</div><div><div class="who">You<small>via Agent Receipt · draft</small></div><div class="txt" dir="auto">${esc(d.text)}</div></div></div>
+    <div class="note">Not posted yet. This is exactly what will appear in ${CHANNEL}.</div></div>`;
+}
+function B_tl(s) {
+  return `<ol class="tl">${s.events.slice().reverse().map(e => `<li class="${tone(e)}"><span>${esc(e.summary)}</span><time>${T(e.t)}</time></li>`).join("")}</ol>`;
+}
+function B_receipt(s, m) {
+  const r = s.receipt;
+  const col = (k, name, list) => `<div class="${k}"><span class="kicker">${name}</span><b>${list.length}</b>${list.length ? `<ul>${list.map(f => `<li>${esc(f.text)}<small>${esc(f.detail)}</small></li>`).join("")}</ul>` : `<div class="none">Nothing ${k === "failed" ? "failed" : "here"}.</div>`}</div>`;
+  const head = `${r.did.length} done, ${r.blocked.length} blocked, ${r.failed.length ? r.failed.length + " failed" : "nothing failed"}.`;
+  return `<div class="receipt" data-focus><span class="kicker">Run receipt · ${STARTED}</span>
+    <h1 class="serif" style="font-weight:500">${head}</h1><p class="sum">${esc(r.summaryText)}</p>
+    <div class="rc-nums">${col("did", "Did", r.did)}${col("blocked", "Blocked", r.blocked)}${col("failed", "Failed", r.failed)}</div>
+    <p class="agent">“${esc(s.lastText)}”</p>
+    <p style="margin-top:22px"><button class="linkbtn" data-act="start">Start another run</button></p></div>`;
+}
+function B_view(s, m) {
+  const d = pendingDraft(s);
+  if (m) {
+    let body;
+    if (s.status === "queued") body = `<h1>Your agent is ready.</h1><p style="color:var(--mut)">${esc(PROMPT)}</p><button class="act ok" style="width:100%" data-act="start">Start rehearsal</button>`;
+    else if (s.status === "completed") body = B_receipt(s, m);
+    else if (d) body = `<span class="kicker">Needs you · ${d.i + 1} of 3</span><h1>Post this reply in ${CHANNEL}?</h1>
+      <div class="stack" data-focus>${remaining(s) > 1 ? '<div class="ghost g2"></div>' : ""}${remaining(s) > 0 ? '<div class="ghost g1"></div>' : ""}
+        <div class="card" data-swipe><span class="tag yes">APPROVE</span><span class="tag nope">DENY</span>${B_slack(d)}</div></div>
+      <div class="btns"><button class="act no" data-act="decide:denied">✕ Deny</button><button class="act ok" data-act="decide:approved">✓ Approve</button></div>
+      <div class="center"><button class="linkbtn" data-act="decide:always_approved">Approve and allow the rest of this run</button></div>
+      <div class="hint">Swipe right to approve, left to deny.</div>`;
+    else body = `<span class="kicker">Working</span><h1>${s.always ? "Sending the rest. You allowed it for this run." : "Reading the channel and drafting…"}</h1><div class="working"><span class="dots"><i></i><i></i><i></i></span>${esc(s.events.at(-1)?.summary)}</div>`;
+    return `<div class="B m"><div class="top"><span class="brand">Agent Receipt</span><span class="pill ${s.status}">${STATUS[s.status]}</span></div>
+      <div class="wrap">${s.status !== "queued" ? `<div class="prog">${s.drafts.map(x => `<i class="${x.state}"></i>`).join("")}</div>` : ""}${body}
+      ${s.events.length ? `<details ${s.status === "completed" ? "" : ""}><summary>Activity <span>${s.events.length} steps ▾</span></summary>${B_tl(s)}</details>` : ""}</div></div>`;
+  }
+  let main;
+  if (s.status === "queued") main = `<span class="kicker">Rehearsal · no Slack posts</span><h1>${esc(PROMPT)}</h1><button class="act ok" data-act="start">Start rehearsal</button>`;
+  else if (s.status === "completed") main = B_receipt(s, m);
+  else if (d) main = `<span class="kicker">Needs your decision · reply ${d.i + 1} of 3</span><h1>Post this reply in ${CHANNEL}?</h1>${B_slack(d)}
+      <div class="decide keys"><button class="act ok" data-act="decide:approved">Approve<kbd>A</kbd></button><button class="act no" data-act="decide:denied">Deny<kbd>D</kbd></button>
+      <button class="linkbtn" data-act="decide:always_approved">Approve and allow Slack sends for the rest of this run<kbd style="color:var(--ink)">L</kbd></button></div>
+      <p class="fine">If you deny, nothing is posted and the agent is told plainly that you said no. It moves on to the next question.</p>`;
+  else main = `<span class="kicker">Working</span><h1>${s.always ? "Sending the rest. You allowed it for this run." : "Reading #launch and drafting replies…"}</h1><div class="working"><span class="dots"><i></i><i></i><i></i></span>${esc(s.events.at(-1)?.summary)}</div>`;
+  const q = s.drafts.map(x => `<li class="${x.state === "pending" ? "cur" : ""} ${x.state}"><div class="row"><b>Reply ${x.i + 1} · ${CHANNEL}</b><span class="chip ${x.state}">${DLABEL[x.state]}</span></div><p>${x.state === "upcoming" ? "Waiting for the agent" : esc(x.text)}</p></li>`).join("");
+  return `<div class="B d"><div class="top"><span class="brand">Agent Receipt</span><span class="pill ${s.status}">${STATUS[s.status]}</span><span class="kicker">Rehearsal · no Slack posts</span><span class="live">Live on laptop and phone</span></div>
+    <div class="grid"><aside class="rail"><h4 class="kicker">Task</h4><div class="task">${esc(PROMPT)}</div><h4 class="kicker">Decisions</h4><ul class="q">${q}</ul></aside>
+    <section class="main">${main}</section>
+    <aside class="side"><h4 class="kicker">Activity</h4>${s.events.length ? B_tl(s) : `<p style="color:var(--mut);font-size:13px">No steps yet.</p>`}</aside></div></div>`;
+}
+
+/* ───────────────────────── Direction C · Control Room ───────────────────────── */
+function C_nodes(s) {
+  const n = [{ k: "READ", st: s.events.some(e => e.toolSlug === READ && e.kind === "tool_result") ? "done" : s.status === "running" && s.cur < 0 ? "run" : "" }];
+  s.drafts.forEach((d, i) => {
+    const drafted = d.state !== "upcoming";
+    n.push({ k: `DRAFT ${i + 1}`, st: drafted ? "done" : "" });
+    n.push({ k: `GATE ${i + 1}`, gate: true, st: d.state === "pending" ? "now" : d.state === "denied" ? "blocked" : ["approved", "always_approved", "auto"].includes(d.state) ? "done" : "" });
+  });
+  n.push({ k: "RECEIPT", st: s.status === "completed" ? "done" : "" });
+  return n;
+}
+function C_log(s, m) {
+  const rows = s.events.map(e => `<div class="r ${tone(e)}"><span class="n">${String(e.seq).padStart(3, "0")}</span><span class="t">${T(e.t)}</span><span><b>${esc(e.summary)}</b><em>${esc(e.kind)} · ${esc(e.status)}${m ? "" : " · " + esc(e.toolSlug)}</em></span></div>`).join("");
+  return `<div class="log">${rows}${s.status === "running" ? '<div class="cur">working </div>' : ""}</div>`;
+}
+function C_tiles(s) {
+  const c = counts(s);
+  return `<div class="tiles"><div class="pan tile did"><span class="lab">Did</span><b>${c.did}</b></div><div class="pan tile blk"><span class="lab">Blocked</span><b>${c.blk}</b></div><div class="pan tile fl"><span class="lab">Failed</span><b>${c.fl}</b></div></div>`;
+}
+function C_opts(s) {
+  const left = remaining(s);
+  const o = (k, dec, name, sub) => `<button class="opt ${k}" role="radio" aria-checked="${ui.cSel === dec}" data-act="csel:${dec}"><b>${name}</b><small>${sub}</small></button>`;
+  return `<div class="opts" role="radiogroup" aria-label="Decision">${o("deny", "denied", "DENY", "Not sent. The agent is told you said no.")}${o("approve", "approved", "APPROVE", "Send this one message.")}${o("always", "always_approved", "ALLOW FOR RUN", left ? `Send this and the next ${left} without asking.` : "Send this and any later sends in this run.")}</div>`;
+}
+function C_commit(s) {
+  const lbl = { denied: "COMMIT DENY", approved: "COMMIT APPROVE", always_approved: "COMMIT ALLOW FOR RUN" }[ui.cSel] || "SELECT A DECISION";
+  return `<div class="commit"><button data-act="ccommit" ${ui.cSel ? "" : "disabled"}>${lbl} ⏎</button><small>Nothing is sent until you commit.</small></div>`;
+}
+function C_payload(d) {
+  return `<pre><span class="p">{</span>\n  <span class="k">"channel"</span><span class="p">:</span> <span class="s">"${CHANNEL}"</span><span class="p">,</span>\n  <span class="k">"markdown_text"</span><span class="p">:</span> <span class="s">"${esc(d.text)}"</span>\n<span class="p">}</span></pre>`;
+}
+function C_ledger(s, m) {
+  const r = s.receipt, total = r.did.length + r.blocked.length + r.failed.length || 1;
+  const rows = [...r.did.map(f => ["did", "DID", f]), ...r.blocked.map(f => ["blk", "BLOCKED", f]), ...r.failed.map(f => ["fl", "FAILED", f])].sort((a, b) => a[2].ref - b[2].ref);
+  return `<div class="pan" data-focus><div class="ph"><span class="lab">Receipt · ledger</span><span class="mono" style="font-size:11.5px;color:var(--dim)">${esc(r.headline)}</span></div>
+    <div class="sumtxt">${esc(r.summaryText)}</div>
+    <div class="bar"><i class="did" style="flex:${r.did.length}"></i><i class="blk" style="flex:${r.blocked.length}"></i><i class="fl" style="flex:${r.failed.length}"></i></div>
+    <table>${rows.map(([k, name, f]) => `<tr><td class="cat ${k}">${name}</td><td>${esc(f.text)}<small>${esc(f.detail)}</small></td><td class="ref">evt ${String(f.ref).padStart(3, "0")}</td></tr>`).join("")}
+    ${r.failed.length ? "" : `<tr><td class="cat fl">FAILED</td><td style="color:var(--dim)">None recorded</td><td class="ref">—</td></tr>`}</table>
+    <div class="prov">Counts and lines are computed from the event log in code. The model only writes the summary, so the receipt can't claim something that didn't happen.</div>
+    <div class="prov" style="color:var(--tx)">Agent: “${esc(s.lastText)}”</div></div>`;
+}
+function C_view(s, m) {
+  const d = pendingDraft(s), nodes = C_nodes(s);
+  if (m) {
+    const segs = nodes.map(n => `<i class="${n.st}"></i>`).join("");
+    const done = nodes.filter(n => n.st === "done" || n.st === "blocked").length;
+    let main = "";
+    if (s.status === "queued") main = `<div class="pan" style="padding:16px"><div class="lab">Task</div><p style="margin:6px 0 14px;font-size:15px">${esc(PROMPT)}</p><button class="startb" data-act="start">START RUN ▸</button></div>`;
+    else if (s.status === "completed") main = C_ledger(s, m);
+    return `<div class="C m"><div class="hdr"><span class="wm">AGENT<span>/</span>RECEIPT</span><span class="led ${s.status}">${STATUS[s.status]}</span></div>
+      <div class="segs">${segs}</div><div class="segl"><span>STEP ${done}/${nodes.length}</span><span>${d ? `GATE ${d.i + 1} OF 3` : s.status === "completed" ? "CLOSED" : "RUN 0142"}</span></div>
+      <div class="body">${C_tiles(s)}${main}${s.events.length ? `<div class="pan"><div class="ph"><span class="lab">Event log</span><span class="lab">${s.events.length}</span></div>${C_log(s, m)}</div>` : ""}</div>
+      ${d ? `<div class="sheet" data-focus role="group" aria-label="Approval gate"><div class="grab"></div><div class="ph"><span><span class="lab" style="color:var(--amb)">Gate ${d.i + 1}/3</span><br><b style="font-size:16px;font-weight:600">Post to ${CHANNEL}?</b></span><span class="tag w">write · external</span></div>
+        <div class="rendered">${esc(d.text)}</div>${C_opts(s)}${C_commit(s)}</div>` : ""}</div>`;
+  }
+  const track = nodes.map((n, i) => `${i ? `<span class="edge ${nodes[i - 1].st === "done" || nodes[i - 1].st === "blocked" ? "done" : ""}"></span>` : ""}<span class="node ${n.gate ? "gate" : ""} ${n.st}"><i></i><span>${n.k}</span></span>`).join("");
+  let left;
+  if (s.status === "queued") left = `<div class="pan" style="padding:22px"><div class="lab">Task</div><p style="font-size:18px;margin:6px 0 18px">${esc(PROMPT)}</p><button class="startb" data-act="start">START RUN ▸</button></div>`;
+  else if (s.status === "completed") left = C_ledger(s, m);
+  else if (d) left = `<div class="pan gate" data-focus><div class="ph"><span><span class="lab" style="color:var(--amb)">Approval gate ${d.i + 1}/3 · run paused</span><h2>Post this reply to ${CHANNEL}?</h2></span>
+      <span style="display:flex;gap:6px"><span class="tag w">write · external</span><span class="tag n">${SEND}</span></span></div>
+      <div class="payload">${C_payload(d)}</div><div class="rendered"><span class="lab">As it will appear · posts as you</span>${esc(d.text)}</div>${C_opts(s)}${C_commit(s)}</div>`;
+  else left = `<div class="pan" style="padding:22px"><div class="lab">${s.always ? "Rule active · allow SLACK_SEND_MESSAGE for this run" : "No gate open"}</div><p style="font-size:17px;margin:8px 0 0">${esc(s.events.at(-1)?.summary)}…</p></div>`;
+  return `<div class="C d"><div class="hdr"><span class="wm">AGENT<span>/</span>RECEIPT</span><span class="meta"><span>RUN 0142</span><span>REHEARSAL · NO POSTS</span><span>${STARTED.toUpperCase()}</span></span><span class="led ${s.status}">${STATUS[s.status]}</span></div>
+    <div class="body"><div class="pan trackp"><div class="row1"><b>${esc(PROMPT)}</b><span class="lab">${CHANNEL} · 3 tools</span></div><div class="track">${track}</div></div>
+    <div class="cols"><div style="display:grid;gap:16px">${left}</div><div style="display:grid;gap:16px">${C_tiles(s)}<div class="pan"><div class="ph"><span class="lab">Event log</span><span class="lab">${s.events.length} events</span></div>${C_log(s, m)}</div></div></div></div></div>`;
+}
+
+/* ───────────────────────── Registry, notes ───────────────────────── */
+const DIRS = {
+  A: { name: "Till Tape", line: "The run prints as a receipt. Sign to send.", view: A_view, dark: true,
+    notes: [["Concept", "<div class='big'>The run <i>is</i> the receipt.</div><p>Every step prints onto a thermal tape as it happens. A Slack send stops the printer until you sign. At the end the totals print, then a barcode.</p>"],
+      ["Interaction & hierarchy", "<ul><li><b>Hold</b> APPROVE for 0.8 s (Space or Enter works too); DENY is a single tap.</li><li>The checkbox turns approve into “approve all for this run”.</li><li>Decided drafts keep a visible stamp on the tape.</li><li>Phone: the tape scrolls, the signing slip docks at the bottom.</li></ul>"],
+      ["Type & identity", "<ul><li>Monospace only, uppercase labels, dotted leaders.</li><li>Paper on a dark counter. Two ink colours: blue for signed, red for void.</li><li>Desktop adds an LCD status display and running counters.</li></ul>"]] },
+  B: { name: "Desk", line: "A calm decision inbox with a true Slack preview.", view: B_view, dark: false,
+    notes: [["Concept", "<div class='big'>One decision at a time.</div><p>An editorial inbox. Each send shows as the exact Slack message it will become, in the channel it goes to, and the run waits quietly until you choose.</p>"],
+      ["Interaction & hierarchy", "<ul><li>Desktop: queue → focus → activity, with A / D / L keys.</li><li>Phone: swipe the card right to approve, left to deny, or use the buttons.</li><li>“Allow the rest of this run” is a secondary link, not a peer button.</li><li>Activity is collapsed on the phone.</li></ul>"],
+      ["Type & identity", "<ul><li>Serif display (Iowan / Palatino) over a system sans.</li><li>Warm paper, navy ink, green and red only for decisions.</li><li>The receipt reads like a short letter with large numerals.</li></ul>"]] },
+  C: { name: "Control Room", line: "An operator console. Every step is traceable.", view: C_view, dark: true,
+    notes: [["Concept", "<div class='big'>Gates on a track.</div><p>The run is a line of steps with approval gates on it. The open gate shows the raw payload and the rendered message side by side, next to a live event log.</p>"],
+      ["Interaction & hierarchy", "<ul><li>Two steps: pick Deny / Approve / Allow for run, then Commit (Enter).</li><li>The receipt is a ledger: every line cites the event it came from.</li><li>Phone: segmented progress at the top, the gate rises as a bottom sheet.</li></ul>"],
+      ["Type & identity", "<ul><li>Uppercase tracked labels, monospace data, tabular numbers.</li><li>Near-black with signal colours: amber gate, mint done, coral blocked.</li><li>Live Did / Blocked / Failed counters during the run.</li></ul>"]] },
+};
+
+/* ───────────────────────── Frames & painting ───────────────────────── */
+function frameShell(kind, dark) {
+  return kind === "desktop"
+    ? `<div class="scaler" style="width:1280px;height:820px"><div class="browser"><div class="chrome"><i></i><i></i><i></i><span class="url">localhost:5173 · Owner</span></div><div class="screen"><div class="paint"></div></div></div></div>`
+    : `<div class="scaler" style="width:410px;height:864px"><div class="phone ${dark ? "dark" : ""}"><div class="island"></div><div class="home"></div><div class="screen" style="position:relative"><div class="sbar"><span>9:41</span><span>▮▮▮ ◔ ▭</span></div><div class="paint"></div></div></div></div>`;
+}
+function fit(frame) {
+  const kind = frame.dataset.kind, W = kind === "desktop" ? 1280 : 410, H = kind === "desktop" ? 820 : 864;
+  const host = frame.parentElement;
+  const avail = host.clientWidth || W;
+  const s = Math.min(kind === "desktop" ? 1 : (+frame.dataset.max || 1), avail / W);
+  frame.style.width = W * s + "px"; frame.style.height = H * s + "px";
+  frame.firstElementChild.style.transform = `scale(${s})`; frame.dataset.s = s;
+}
+const frames = [];
+function mountFrame(el, opts = {}) {
+  el.innerHTML = frameShell(el.dataset.kind, DIRS[opts.dir || ui.dir].dark);
+  const f = { el, mobile: el.dataset.kind === "phone", snap: opts.snap || null, dir: opts.dir || null, key: "" };
+  frames.push(f); fit(el); return f;
+}
+let lastFocus = "";
+function paint() {
+  const focusKey = S.status + S.cur;
+  for (const f of frames) {
+    const dir = f.dir || ui.dir, state = f.snap || S;
+    const phone = f.el.querySelector(".phone"); if (phone) { phone.classList.toggle("dark", DIRS[dir].dark); phone.querySelector(".sbar").dataset.d = dir; }
+    f.el.querySelector(".paint").innerHTML = DIRS[dir].view(state, f.mobile);
+    const key = dir + (f.snap ? "snap" : focusKey);
+    if (key !== f.key) { f.key = key; scrollToFocus(f); }
+  }
+  const gs = document.getElementById("gstatus");
+  if (gs) {
+    const d = pendingDraft(S);
+    gs.innerHTML = `<i class="${S.status}"></i>${S.status === "waiting_approval" ? `Waiting for your decision · reply ${d.i + 1} of 3` : S.status === "completed" ? esc(S.receipt.headline) : S.status === "running" ? "Agent is working…" : "Ready"}`;
+    document.getElementById("dhint").textContent = ui.dir === "B" ? "Keys: A approve · D deny · L allow for run" : ui.dir === "C" ? "Keys: Enter commits the selected decision" : "Hold APPROVE, tap DENY";
+  }
+}
+function scrollToFocus(f) {
+  const screen = f.el.querySelector(".screen"), t = f.el.querySelector("[data-focus]");
+  if (!screen) return;
+  if (!t) { screen.scrollTop = 0; return; }
+  const s = +f.el.dataset.s || 1;
+  const dy = (t.getBoundingClientRect().top - screen.getBoundingClientRect().top) / s;
+  if (t.closest(".sheet, .dock")) { screen.scrollTop = screen.scrollHeight; return; }
+  if (!f.mobile && dy > 0 && dy < screen.clientHeight - 260) return;
+  screen.scrollTop = Math.max(0, screen.scrollTop + dy - (f.mobile ? 110 : 90));
+}
+
+/* ───────────────────────── Gallery chrome ───────────────────────── */
+function renderChrome() {
+  document.getElementById("tabs").innerHTML = Object.entries(DIRS).map(([k, d], i) =>
+    `<button class="g-tab" role="tab" aria-selected="${ui.dir === k}" data-dir="${k}"><span class="sw sw-${k}">${k}</span><b>${d.name}<kbd>${i + 1}</kbd></b><span>${d.line}</span></button>`).join("");
+  document.getElementById("notes").innerHTML = DIRS[ui.dir].notes.map(([h, b]) => `<div class="g-note"><h3>${h}</h3>${b}</div>`).join("");
+}
+function setDir(k) { ui.dir = k; renderChrome(); paint(); }
+
+/* ───────────────────────── Events ───────────────────────── */
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-act],[data-g],[data-dir],[data-view]");
+  if (!t) return;
+  if (t.dataset.dir) return setDir(t.dataset.dir);
+  if (t.dataset.view) {
+    ui.view = t.dataset.view; document.getElementById("stage").dataset.view = ui.view;
+    document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === ui.view));
+    return requestAnimationFrame(() => frames.forEach(f => fit(f.el)));
+  }
+  const g = t.dataset.g;
+  if (g === "start") return startLive();
+  if (g === "demo") return demo();
+  if (g === "jump-pending") return jump([]);
+  if (g === "jump-receipt") return jump(["approved", "approved", "denied"]);
+  const a = t.dataset.act; if (!a) return;
+  if (t.closest("[data-snap]")) return; // static snapshot frames
+  if (a === "start") return startLive();
+  if (a.startsWith("decide:")) return decide(a.slice(7));
+  if (a === "atoggle") { ui.aAlways = !ui.aAlways; return paint(); }
+  if (a.startsWith("csel:")) { ui.cSel = a.slice(5); return paint(); }
+  if (a === "ccommit" && ui.cSel) return decide(ui.cSel);
+});
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("[data-hold]")) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (e.target.matches && e.target.matches("[data-act=atoggle]") && (k === " " || k === "enter")) { e.preventDefault(); ui.aAlways = !ui.aAlways; paint(); return; }
+  if (["1", "2", "3"].includes(k) && !document.body.classList.contains("embed")) return setDir("ABC"[+k - 1]);
+  if (S.status !== "waiting_approval") return;
+  if (ui.dir === "B" && ({ a: "approved", d: "denied", l: "always_approved" })[k]) return decide({ a: "approved", d: "denied", l: "always_approved" }[k]);
+  if (ui.dir === "C" && k === "enter" && ui.cSel && !e.target.closest("button")) return decide(ui.cSel);
+});
+/* A · press-and-hold */
+let hold = null;
+function holdStart(btn) {
+  if (hold || btn.closest("[data-snap]")) return;
+  btn.classList.add("holding");
+  hold = { btn, timer: setTimeout(() => { const dec = btn.dataset.hold; hold = null; decide(dec); }, 800) };
+}
+function holdEnd() { if (!hold) return; clearTimeout(hold.timer); hold.btn.classList.remove("holding"); hold = null; }
+document.addEventListener("pointerdown", e => { const b = e.target.closest("[data-hold]"); if (b) { e.preventDefault(); b.focus(); holdStart(b); } });
+["pointerup", "pointercancel"].forEach(ev => document.addEventListener(ev, holdEnd));
+document.addEventListener("pointerout", e => { if (hold && e.target.closest("[data-hold]") === hold.btn && !hold.btn.contains(e.relatedTarget)) holdEnd(); });
+document.addEventListener("keydown", e => { const b = e.target.closest && e.target.closest("[data-hold]"); if (b && (e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!e.repeat) holdStart(b); } });
+document.addEventListener("keyup", e => { if (e.target.closest && e.target.closest("[data-hold]") && (e.key === " " || e.key === "Enter")) holdEnd(); });
+/* B · swipe */
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  const c = e.target.closest("[data-swipe]"); if (!c || c.closest("[data-snap]")) return;
+  const s = +c.closest(".frame").dataset.s || 1;
+  drag = { c, x: e.clientX, s, dx: 0 }; c.classList.add("drag"); c.setPointerCapture(e.pointerId);
+});
+document.addEventListener("pointermove", e => {
+  if (!drag) return; drag.dx = (e.clientX - drag.x) / drag.s;
+  drag.c.style.transform = `translateX(${drag.dx}px) rotate(${drag.dx / 22}deg)`;
+  drag.c.querySelector(".yes").style.opacity = Math.max(0, Math.min(1, drag.dx / 90));
+  drag.c.querySelector(".nope").style.opacity = Math.max(0, Math.min(1, -drag.dx / 90));
+});
+document.addEventListener("pointerup", () => {
+  if (!drag) return; const { c, dx } = drag; drag = null; c.classList.remove("drag");
+  if (Math.abs(dx) > 90) { c.style.transform = `translateX(${dx > 0 ? 520 : -520}px) rotate(${dx > 0 ? 18 : -18}deg)`; setTimeout(() => decide(dx > 0 ? "approved" : "denied"), 180); }
+  else { c.style.transform = ""; c.querySelectorAll(".tag").forEach(t => t.style.opacity = 0); }
+});
+window.addEventListener("resize", () => frames.forEach(f => fit(f.el)));
+
+/* ───────────────────────── Boot ───────────────────────── */
+const EMBED = window.EMBED;
+if (EMBED) {
+  document.body.classList.add("embed");
+  ui.dir = EMBED.dir;
+  const b = document.getElementById("eboard");
+  b.innerHTML = `<div class="e-cap">Desktop · waiting for approval (live: try the controls)</div><div><div class="frame" data-kind="desktop" id="e1"></div></div>
+    <div class="e-cap">Desktop · receipt after approve, approve, deny</div><div data-snap><div class="frame" data-kind="desktop" id="e2"></div></div>
+    <div class="e-phones"><div><div class="e-cap">Phone · waiting (live)</div><div class="frame" data-kind="phone" id="e3"></div></div>
+    <div data-snap><div class="e-cap">Phone · receipt</div><div class="frame" data-kind="phone" id="e4"></div></div></div>`;
+  const done = simulate(["approved", "approved", "denied"]);
+  S = simulate([]);
+  mountFrame(document.getElementById("e1"));
+  mountFrame(document.getElementById("e2"), { snap: done });
+  mountFrame(document.getElementById("e3"));
+  mountFrame(document.getElementById("e4"), { snap: done });
+} else {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (DIRS[hash.get("d")]) ui.dir = hash.get("d");
+  S = hash.get("s") === "receipt" ? simulate(["approved", "approved", "denied"]) : simulate([]);
+  renderChrome();
+  document.querySelectorAll("[data-live]").forEach(el => mountFrame(el));
+}
+paint();
+</script>
+</body>
+</html>

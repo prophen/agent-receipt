@@ -80,7 +80,7 @@ export function Replay({ connected }: { connected: boolean }) {
         <strong aria-live="polite">{decision?.summary ?? "Waiting for the simulated decision…"}</strong>
       </section>}
       {finished && <Receipt receipt={replay.receipt} />}
-      <Sandbox connected={connected} />
+      {replay.sandboxEnabled && <Sandbox connected={connected} />}
       <Activity events={visible} />
     </>
   );

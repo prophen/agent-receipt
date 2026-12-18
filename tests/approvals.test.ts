@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Mastra } from "@mastra/core";
 import { Agent } from "@mastra/core/agent";
+import { ConvexStore } from "@mastra/convex";
+import { readFileSync } from "node:fs";
 import { InMemoryStore } from "@mastra/core/storage";
 import { MastraLanguageModelV2Mock } from "@mastra/core/test-utils/llm-mock";
 import { DENIED_TEXT, type Hooks, mockSession, SEND, slackTools } from "../lib/agentLib";
@@ -37,7 +39,12 @@ function fixture() {
 
 test("Mastra suspends, denies without a send, then allows remaining messages in this run only", async () => {
   const f = fixture();
-  const storage = new InMemoryStore();
+  const config = process.env.CHECK_LOCAL_STORAGE === "yes"
+    ? JSON.parse(readFileSync(".convex/local/default/config.json", "utf8")) : null;
+  const storage = config ? new ConvexStore({
+    id: "local-test", deploymentUrl: "http://127.0.0.1:" + config.ports.cloud,
+    adminAuthToken: config.adminKey,
+  }) : new InMemoryStore();
   const usage = { inputTokens: 1, outputTokens: 2, totalTokens: 3 };
   const drafts = [first, second, third].map((markdown_text, index) => ({
     content: [{ type: "tool-call" as const, toolCallId: "draft-" + index, toolName: SEND, input: JSON.stringify({ markdown_text }) }],

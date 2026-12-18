@@ -7,7 +7,7 @@ import { api } from "../convex/_generated/api";
 // 'approved' is refused unless AGENT_RECEIPT_ALLOW_APPROVE=yes is set in the environment (the owner's go-ahead).
 const prompt = process.argv[2];
 const decision = (process.argv[3] ?? "denied") as "denied" | "approved";
-if (decision === "approved" && process.env.AGENT_RECEIPT_ALLOW_APPROVE !== "yes") { console.log("REFUSED: approve needs AGENT_RECEIPT_ALLOW_APPROVE=yes"); process.exit(2); }
+if (decision !== "denied" && (decision !== "approved" || process.env.AGENT_RECEIPT_ALLOW_APPROVE !== "yes" || !process.env.AGENT_RECEIPT_TEST_MESSAGE)) { console.log("REFUSED: approve needs AGENT_RECEIPT_ALLOW_APPROVE=yes"); process.exit(2); }
 const CHANNEL = process.env.TEST_CHANNEL_ID;
 if (!CHANNEL) { console.log("Set TEST_CHANNEL_ID to your test channel id (see scripts/05-live-check.ts)"); process.exit(2); }
 const USER = process.env.COMPOSIO_USER_ID ?? "demo-user";
@@ -30,8 +30,11 @@ while (out.finishReason === "suspended" && round < 3) {
   console.log("  tool:", ap.toolSlug);
   console.log("  card message:", ap.humanMessage.replace(/\n/g, " ").slice(0, 900));
   console.log("  public output contains requestState?", JSON.stringify(ap).includes("requestState"));
-  await client.mutation(api.runs.decide, { owner, approvalId: ap._id, decision });
-  console.log("decided:", decision);
+  // Even the explicitly authorized one-off test must match the exact card.
+  const matches = round === 1 && ap.channel === CHANNEL && ap.message === process.env.AGENT_RECEIPT_TEST_MESSAGE;
+  const choice = decision === "approved" && matches ? "approved" : "denied";
+  await client.mutation(api.runs.decide, { owner, approvalId: ap._id, decision: choice });
+  console.log("decided:", choice);
   out = await client.action(admin.agent.liveResume, { runId, approvalId: ap._id, mastraRunId: out.runId, toolCallId: ap.toolCallId, composioSessionId: out.composioSessionId });
   round++;
 }

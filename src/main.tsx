@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ConvexProvider, ConvexReactClient, useConvexConnectionState, useQuery } from "convex/react";
-import { LockKeyhole, ReceiptText } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 import { api } from "../convex/_generated/api";
 import { Owner } from "./Owner";
 import { Replay } from "./Replay";
@@ -35,12 +35,12 @@ function App() {
   return (
     <main>
       <header>
-        <span className="brand"><ReceiptText size={25} />Agent Receipt</span>
+        <span className="brand">Agent Receipt</span>
         {login && <span className={connected ? "online" : "offline"} role="status">
           {connected ? "Live" : delayed ? "Reconnecting…" : "Connecting…"}
         </span>}
         <button className="quiet" onClick={() => { setOwner(""); setLogin(!login); }}>
-          {!login && <LockKeyhole size={14} />}{login ? authorized ? "Lock" : "Replay" : "Owner"}
+          {!login && <LockKeyhole size={14} aria-hidden="true" />}{login ? authorized ? "Lock" : "Replay" : "Owner"}
         </button>
       </header>
       {delayed && (
@@ -52,17 +52,15 @@ function App() {
       )}
       {!login ? <Replay connected={connected} />
         : authorized ? <Owner owner={owner} connected={connected} setup={setup} />
-        : <form className="task" onSubmit={event => {
+        : <form className="slip login" onSubmit={event => {
           event.preventDefault();
           setOwner(String(new FormData(event.currentTarget).get("owner") ?? ""));
         }}>
           <label htmlFor="owner">Owner passphrase</label>
           <input type="password" name="owner" id="owner" required autoFocus autoComplete="current-password"
             onChange={() => { if (invalid) setOwner(""); }} />
-          <div className="controls">
-            <small>Stored in this tab until you lock it or close the tab.</small>
-            <button disabled={!connected || (!!owner && !invalid)}>Unlock</button>
-          </div>
+          <p className="meta">Stored in this tab until you lock it or close the tab.</p>
+          <button className="primary" disabled={!connected || (!!owner && !invalid)}>Unlock</button>
           {invalid && <p role="alert">Invalid passphrase. Check your owner settings and try again.</p>}
         </form>}
     </main>

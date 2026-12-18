@@ -3,13 +3,14 @@ import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
-import { Activity, Draft, Receipt, Ticket } from "./Run";
+import { receiptFacts } from "../lib/receiptFacts";
+import { Desk, HoldButton, Ledger, Slip, Tape } from "./Run";
 
 type Mode = NonNullable<Doc<"runs">["mode"]>;
 const modes = {
   rehearsal: { title: "Rehearsal", hint: "Sample messages only. No Slack posts or model charges." },
-  read: { title: "Read only", hint: "Read up to 10 test channel messages. Uses a paid model." },
-  reply: { title: "Draft replies", hint: "Uses a paid model. Approved replies post to the Slack test channel." },
+  read: { title: "Read only", hint: "Reads up to 10 test channel messages. Uses a paid model." },
+  reply: { title: "Draft replies", hint: "Uses a paid model. Replies you sign post to the Slack test channel." },
 };
 const sample = "Follow up on unanswered questions in the test channel.";
 
@@ -24,7 +25,7 @@ function TaskForm({ owner, connected, setup }: { owner: string; connected: boole
   const disabled = !connected || sending || (!rehearsal && !!setup) || !prompt;
 
   return (
-    <form className="task" onSubmit={async event => {
+    <form className="slip task" aria-label="Start a run" onSubmit={async event => {
       event.preventDefault();
       if (disabled) return;
       setSending(true);
@@ -38,21 +39,19 @@ function TaskForm({ owner, connected, setup }: { owner: string; connected: boole
         setSending(false);
       }
     }}>
-      <h2>Ask the Slack agent</h2>
+      <h2>Start a run</h2>
       <div className="modes" role="group" aria-label="Task mode">
         {(Object.keys(modes) as Mode[]).map(option =>
           <button key={option} type="button" aria-pressed={mode === option} disabled={sending}
             onClick={() => { setMode(option); setError(""); }}>{modes[option].title}</button>
         )}
       </div>
-      {rehearsal ? <p className="sample">{sample}</p> :
-        <textarea aria-label="Task" id="task" rows={2} maxLength={500} value={task}
+      {rehearsal ? <blockquote>{sample}</blockquote> :
+        <textarea aria-label="Task" id="task" rows={3} maxLength={500} value={task}
           disabled={sending} placeholder={mode === "reply" ? sample : "Which questions still need a reply?"}
           aria-describedby="scope setup" onChange={event => setTask(event.target.value)} />}
-      <div className="controls">
-        <small id="scope">{modes[mode].hint}</small>
-        <button disabled={disabled}>{sending ? "Starting…" : rehearsal ? "Start rehearsal" : "Run task"}</button>
-      </div>
+      <p className="meta" id="scope">{modes[mode].hint}</p>
+      <button className="primary" disabled={disabled}>{sending ? "Starting…" : rehearsal ? "Start rehearsal" : "Run task"}</button>
       <small id="setup" aria-live="polite">{!rehearsal && setup}</small>
       {error && <p role="alert">{error}</p>}
     </form>
@@ -62,11 +61,12 @@ function TaskForm({ owner, connected, setup }: { owner: string; connected: boole
 type Decision = "approved" | "denied" | "always_approved";
 type Request = Pick<Doc<"approvals">, "_id" | "toolSlug"> & { channel?: string; message?: string };
 
-function ApprovalCard({ owner, request, enabled, rehearsal }: {
+function ApprovalSlip({ owner, request, enabled, rehearsal }: {
   owner: string; request: Request; enabled: boolean; rehearsal: boolean;
 }) {
   const decide = useMutation(api.runs.decide);
   const [pending, setPending] = useState(false);
+  const [always, setAlways] = useState(false);
   const [error, setError] = useState("");
   const { _id, toolSlug, channel, message } = request;
   const disabled = pending || !enabled;
@@ -84,24 +84,27 @@ function ApprovalCard({ owner, request, enabled, rehearsal }: {
     }
   }
 
+  const where = rehearsal ? "Rehearsal: nothing reaches Slack." : "Signing posts this to Slack as you.";
   return (
-    <section className="approval" aria-label="Approval request">
-      <div className="label">{rehearsal ? "Rehearsal · No Slack post" : "Slack · Live send"}</div>
-      {complete ? <Draft channel={channel} message={message} />
-        : <p role="alert">The full message or channel is unavailable. You can only deny this request.</p>}
+    <Slip title={complete ? <>Post this reply in <bdi>{channel}</bdi>?</> : "Review this Slack post"}
+      meta={where} message={complete ? message : undefined}>
+      {!complete && <p role="alert">The full message or channel is unavailable. You can only refuse this request.</p>}
       <div className="choices">
-        {complete && <button onClick={() => respond("approved")} disabled={disabled}>Approve</button>}
-        <button className="deny" onClick={() => respond("denied")} disabled={disabled}>Deny</button>
-      </div>
-      {complete && <>
-        <button className="quiet always" onClick={() => respond("always_approved")} disabled={disabled}>
-          Always allow this tool for this run
+        {complete && <HoldButton disabled={disabled} onHold={() => respond(always ? "always_approved" : "approved")}>
+          {always ? "Post all" : "Post reply"}
+        </HoldButton>}
+        <button type="button" className="refuse" onClick={() => respond("denied")} disabled={disabled}>
+          Don’t post<small>One tap</small>
         </button>
-        <small className="scope">Always allow approves this reply and any remaining Slack sends in this run.</small>
-      </>}
+      </div>
+      {complete && <label className="check">
+        <input type="checkbox" checked={always} disabled={disabled} onChange={event => setAlways(event.target.checked)} />
+        <span>Also post later replies in this run without asking</span>
+      </label>}
+      <p className="hint">Refusing is instant, and the agent is told you said no. Posting needs a short hold so a stray tap can’t send anything.</p>
       {pending && <small aria-live="polite">Saving your decision…</small>}
       {error && <p role="alert">{error}</p>}
-    </section>
+    </Slip>
   );
 }
 
@@ -111,28 +114,33 @@ export function Owner({ owner, connected, setup }: { owner: string; connected: b
   const events = useQuery(api.runs.listEvents, args);
   const approvals = useQuery(api.runs.listApprovals, args);
   const receipt = useQuery(api.receipts.get, args);
-  if (run === undefined) return <p>Loading activity…</p>;
+  if (run === undefined) return <p className="loading">Loading activity…</p>;
 
-  const busy = run?.mode && ["queued", "running", "waiting_approval"].includes(run.status);
+  const busy = !!run?.mode && ["queued", "running", "waiting_approval"].includes(run.status);
   const rehearsal = run?.mode === "rehearsal";
-  const pending = approvals?.filter(a => a.status === "pending");
-  const form = <TaskForm owner={owner} connected={connected} setup={setup} />;
+  const request = approvals?.find(a => a.status === "pending");
+  const counts = receipt ? { did: receipt.did.length, blocked: receipt.blocked.length, failed: receipt.failed.length }
+    : receiptFacts(events ?? [], rehearsal).counts;
+  const context = run?.demo ? "Demo run · nothing is sent to Slack" : rehearsal ? "Rehearsal · nothing is posted to Slack"
+    : run?.mode === "reply" ? "Live run · signed replies post to Slack" : "Live run · read only";
+
+  const slip = request && run
+    ? <ApprovalSlip key={request._id} request={request} owner={owner}
+        enabled={connected && run.status === "waiting_approval"} rehearsal={rehearsal} />
+    : !busy ? <TaskForm owner={owner} connected={connected} setup={setup} />
+    : <Slip title="Nothing to sign" meta="The agent is reading or drafting. Any Slack post stops here first." />;
 
   return (
-    <>
-      {!busy && form}
-      {run && <>
-        <Ticket label={run.demo ? "Demo run" : rehearsal ? "Rehearsal" : "Latest run"} prompt={run.prompt}
-          status={run.status} startedAt={run.startedAt} context={rehearsal ? "No Slack posts" : undefined} />
-        {pending?.map(request => <ApprovalCard key={request._id} request={request}
-          owner={owner} enabled={connected && run.status === "waiting_approval"} rehearsal={rehearsal} />)}
-        {run.lastText && <section className="answer" aria-live="polite">
-          <h2>Agent response</h2><p>{run.lastText}</p>
-        </section>}
-        {receipt && <Receipt receipt={receipt} />}
-        <Activity key={run._id} events={events} />
-        {run.demo && <footer>Read-only demo · No messages are sent to Slack.</footer>}
-      </>}
-    </>
+    <Desk mode={request ? "deciding" : busy ? "watching" : "starting"}
+      side={<Ledger status={run?.status ?? "queued"} counts={counts}>
+        <p>Reads and drafts print on their own. A Slack post stops the tape until you sign or refuse it.</p>
+      </Ledger>}
+      tape={run
+        ? <Tape key={run._id} prompt={run.prompt} status={run.status} context={context}
+            label={run.demo ? "Demo run" : "Latest run"} startedAt={run.startedAt}
+            events={events} receipt={receipt} lastText={run.lastText} />
+        : <article className="tape empty"><header><div className="logo">AGENT RECEIPT</div><small>No runs yet</small></header>
+            <hr /><p className="note">Start a run and each step prints here.</p></article>}
+      slip={slip} />
   );
 }

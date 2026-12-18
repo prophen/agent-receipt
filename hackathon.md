@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public read-only replay
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-18T08:59:45Z
+- **Last updated:** 2026-12-18T09:03:49Z
 
 ## Partner evidence
 
@@ -71,3 +71,4 @@
 - Compared three interactive design directions in `design/agent-receipt-directions/index.html` using the synthetic #launch rehearsal, then revised them against an intentional-design checklist. The owner chose Till Tape.
 - Rebuilt the owner app and replay around it. Each run prints as a receipt tape, and Slack posts wait on an approval slip. Posting needs a 0.8-second hold, refusing is one tap, and a checkbox allows later replies for the run. Totals print at the end with a note on how they were counted.
 - Passed the eight offline tests, the app type check and the replay bundle safety checks. Checked owner and replay layouts at phone and desktop widths in an offline harness with fixture data. The published replay was not redeployed, and no Slack, model or Convex cloud calls were made.
+- Owner approved the release: pushed the branch and redeployed the isolated replay build to accurate-boar-505 with the Till Tape design. Verified that GET / serves the new page with its content security policy, that other paths return 404, and that no environment variables are set.

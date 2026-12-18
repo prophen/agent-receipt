@@ -83,7 +83,8 @@ button.primary:disabled { background: #d8d2c4; color: #6a655b; }
   .ledger-panel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
   .ledger { display: flex; gap: 14px; margin: 0; max-width: none; }
   .ledger div { gap: 6px; border: 0; padding: 0; }
-  .ledger-panel > p { display: none; }
+  .ledger-panel > p:not(.state) { display: none; }
+  .state { font-size: 17px; }
   .ledger-panel > .playback, .ledger-panel > .sandbox { flex-basis: 100%; }
 }
 

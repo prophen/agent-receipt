@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public read-only replay
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-18T08:16:05Z
+- **Last updated:** 2026-12-18T08:17:39Z
 
 ## Partner evidence
 
@@ -63,3 +63,6 @@
 - Ran one authorized gpt-4.1-mini task against the test channel. It read ten messages, paused on the exact draft, and resumed after denial. The receipt showed one completed read, one blocked send and no failures. Nothing was sent.
 - Replaced the simulated replay scene with the six recorded events, omitting channel identifiers and private message history. Adjusted playback timing to leave the draft on screen for review.
 - Published the isolated replay to a free Convex project. Verified its only route is GET / and no environment variables are configured. Checked playback, skip, restart and receipt counts at mobile and desktop widths. No owner or sandbox functions were deployed.
+
+### 2026-12-18 — GitHub review
+- Prepared the source and public replay for owner review before the Build Break submission.

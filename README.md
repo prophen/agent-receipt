@@ -4,6 +4,10 @@ Review the exact message an AI agent wants to post to Slack. Approve it from ano
 
 Built for Build Break, December 14–20, 2026. [Watch the read-only replay](https://accurate-boar-505.convex.site/). The full owner app runs on anonymous local Convex.
 
+[![Watch the Agent Receipt demo video on YouTube](docs/media/demo-video-thumbnail.png)](https://youtu.be/PMpgpxuMfrw)
+
+[Watch the 80-second demo on YouTube](https://youtu.be/PMpgpxuMfrw). It walks through a sample Rehearsal run on a laptop and a phone. No Slack messages are posted.
+
 ## How it works
 
 Agent Receipt lets an AI agent work in Slack without posting anything you haven’t seen. The agent can read on its own. Before it posts, it stops and shows you the exact message and channel. You hold a button to post or tap once to refuse. When the run ends, you get a plain-English receipt: what it **did**, what was **blocked** and what **failed**.

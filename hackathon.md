@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public read-only replay
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-20T22:29:37Z
+- **Last updated:** 2026-12-20T22:39:28Z
 
 ## Partner evidence
 
@@ -80,5 +80,5 @@
 
 ### 2026-12-20 — Demo video and README explainer
 - Recorded an 80-second 1080p Till Tape walkthrough of a Rehearsal run on the laptop and phone layouts, using the local anonymous backend. It shows reply 1 posted with the hold button, reply 2 refused, and reply 3 posted with later replies allowed. The receipt showed 3 done, 1 blocked and 0 failed. No Slack, model or cloud calls were made.
-- Added a voiceover version using the owner's ElevenLabs voice. The video files stay local and are not published.
+- Added a voiceover version using the owner's ElevenLabs voice. The owner published it on YouTube (https://youtu.be/PMpgpxuMfrw). The README now links to it, with a thumbnail made from the app's Till Tape styles.
 - Added a plain-English "How it works" section to the README covering Mastra, Composio, Convex and OpenAI.

@@ -1,14 +1,15 @@
 import { build } from "vite";
 import { createHash } from "node:crypto";
-import { mkdir, writeFile, mkdtemp, symlink } from "node:fs/promises";
+import { copyFile, mkdir, writeFile, mkdtemp, symlink } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { readFileSync } from "node:fs";
 
-// Generate a standalone Convex project outside the private app. Never copy the
-// original convex directory, local environment, or generated client into it.
+// Keep the owner app out of both releases. Only the explicit sandbox build
+// includes the allowlisted count action and rate limiter.
+const sandbox = process.argv.includes("--sandbox");
 const { output } = await build({
-  configFile: false, envDir: false, oxc: { jsx: { runtime: "automatic" } }, publicDir: false, logLevel: "error",
+  mode: sandbox ? "sandbox" : "production", configFile: false, envDir: false, oxc: { jsx: { runtime: "automatic" } }, publicDir: false, logLevel: "error",
   build: { write: false, assetsInlineLimit: 100000, modulePreload: false,
     rollupOptions: { input: resolve("replay.html") } },
 });
@@ -28,7 +29,7 @@ if (!html.includes(js.code) || !html.includes(css.source) || /localhost:|127\.0\
 const hash = value => "'sha256-" + createHash("sha256").update(value).digest("base64") + "'";
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
-  "Content-Security-Policy": `default-src 'none'; script-src ${hash(js.code)}; style-src ${hash(css.source)}; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  "Content-Security-Policy": `default-src 'none'; script-src ${hash(js.code)}; style-src ${hash(css.source)}; font-src data:; connect-src ${sandbox ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "Cache-Control": "public, max-age=300",
@@ -37,12 +38,22 @@ const dir = await mkdtemp(join(tmpdir(), "agent-receipt-replay-"));
 await mkdir(join(dir, "convex"));
 await symlink(resolve("node_modules"), join(dir, "node_modules"), "dir");
 const { version } = JSON.parse(readFileSync("node_modules/convex/package.json", "utf8"));
-await writeFile(join(dir, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { convex: version } }));
+const dependencies = { convex: version };
+if (sandbox) {
+  dependencies["@composio/core"] = JSON.parse(readFileSync("node_modules/@composio/core/package.json", "utf8")).version;
+  await mkdir(join(dir, "lib"));
+  await copyFile("lib/runSandbox.ts", join(dir, "lib/runSandbox.ts"));
+  for (const file of ["convex/sandbox.ts", "convex/sandboxLimits.ts", "release/schema.ts", "release/sandboxRoute.ts"]) {
+    await copyFile(file, join(dir, "convex", file.split("/")[1]));
+  }
+}
+await writeFile(join(dir, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }));
 await writeFile(join(dir, "convex", "http.js"), `import { httpActionGeneric, httpRouter } from "convex/server";
 const http = httpRouter();
 const html = ${JSON.stringify(html)};
 http.route({ path: "/", method: "GET", handler: httpActionGeneric(async () =>
   new Response(html, { headers: ${JSON.stringify(headers)} })) });
+${sandbox ? 'import { sandboxRoute } from "./sandboxRoute"; http.route({ path: "/sandbox", method: "POST", handler: sandboxRoute });' : ""}
 export default http;
 `);
 console.log(dir);

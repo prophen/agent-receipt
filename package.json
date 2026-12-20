@@ -33,6 +33,7 @@
     "test": "tsx --test tests/*.test.ts",
     "check:local": "tsx scripts/check-local.ts",
     "owner": "pbcopy < .convex/owner",
-    "build:replay": "node scripts/build-replay.mjs"
+    "build:replay": "node scripts/build-replay.mjs",
+    "build:sandbox": "node scripts/build-replay.mjs --sandbox"
   }
 }

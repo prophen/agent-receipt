@@ -179,7 +179,11 @@ progress::-webkit-progress-bar { background: #ffffff26; }
 progress::-webkit-progress-value { background: var(--amber); }
 .sandbox { margin-top: 20px; padding-top: 14px; border-top: 1px dashed #ffffff26; }
 .sandbox h2 { font-size: 15px; font-weight: 650; color: #fbf8f0; }
-.sandbox small { color: var(--on-desk-muted); }
-.sandbox .controls { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.sandbox .controls > button { background: var(--paper); color: var(--ink); }
-.sandbox p:not(:empty) { margin-top: 8px; font-size: 14px; }
+.sandbox p { margin: 6px 0 12px; font-size: 13px; color: var(--on-desk-muted); max-width: 38ch; }
+.sandbox .launch { background: var(--amber); color: var(--ink); width: 100%; padding: 10px; }
+.sandbox .launch:hover { background: #ffda88; }
+@media (max-width: 1079px) {
+  .sandbox { margin-top: 4px; padding-top: 8px; }
+  .sandbox h2 { display: none; }
+  .sandbox p { max-width: none; }
+}

@@ -50,7 +50,7 @@ function App() {
           {" "}<button onClick={() => window.location.reload()}>Reload</button>
         </p>
       )}
-      {!login ? <Replay connected={connected} />
+      {!login ? <Replay />
         : authorized ? <Owner owner={owner} connected={connected} setup={setup} />
         : <form className="slip login" onSubmit={event => {
           event.preventDefault();

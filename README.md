@@ -2,7 +2,7 @@
 
 Review the exact message an AI agent wants to post to Slack. Approve it from another screen, deny it, or allow the remaining sends in that run. The activity feed updates on both screens. The receipt separates completed actions, blocked messages and failures.
 
-Built for Build Break, December 14–20, 2026. [Watch the read-only replay](https://accurate-boar-505.convex.site/). The full owner app runs on anonymous local Convex.
+Built for Build Break, December 14–20, 2026. [Watch the replay or run the sandbox](https://accurate-boar-505.convex.site/). The full owner app runs on anonymous local Convex.
 
 [![Watch the Agent Receipt demo video on YouTube](docs/media/demo-video-thumbnail.png)](https://youtu.be/PMpgpxuMfrw)
 
@@ -22,7 +22,7 @@ Agent Receipt lets an AI agent work in Slack without posting anything you haven�
 - stores the paused agent’s saved state (`@mastra/convex`)
 - schedules the next step after you decide
 - runs the background jobs
-- serves the public replay from a separate deployment
+- serves the public replay and sandbox from a separate deployment
 
 **OpenAI is the model, plus an optional summary.** The receipt’s counts come from the event log, not from the model, so the receipt can’t claim a post that didn’t happen. On live runs, a short model-written summary may be added on top of those counts.
 
@@ -56,9 +56,13 @@ Open the address Vite prints. **Replay** shows a recorded test-channel run with 
 
 ## Public release
 
-The public site serves one self-contained page from a dedicated free Convex project. It has no owner login, sandbox, agent endpoints or environment variables. The page works without further network calls after loading.
+Choose **Run on a sandbox channel** to try two decisions. The sandbox counts up to ten recent messages from a throwaway Slack channel. The browser receives only the count and a status. The sample questions and proposed replies are fictional and stay in the browser.
 
-`npm run build:replay` creates a new temporary project and prints its path. Its only function is a GET handler for the replay. Only use this isolated output for a public release. Never deploy the root app to the replay project. The local build and public page use the same sanitized recording from `lib/recording.ts`.
+Try holding **Sign reply** for Sam, then refuse Jo’s draft because the launch date is unconfirmed. The sample channel shows just Sam’s reply. The receipt shows two completed actions (the read and a simulated send), one block and no failures. **Try different decisions** reuses the same count.
+
+The free Convex deployment has two public routes. `GET /` serves the replay and interactive page. `POST /sandbox` accepts a visitor ID and can only request a count from the server-configured channel. There is no owner login, Slack send capability, model or private run database in that build.
+
+`npm run build:sandbox` creates an isolated temporary project and prints its path. `npm run build:replay` creates the playback-only alternative. Never deploy the root owner app to the public project.
 
 ## Owner access
 
@@ -81,11 +85,11 @@ The live agent uses Mastra and gpt-4.1-mini. Convex stores suspended state via `
 
 `lib/receiptFacts.ts` derives Did, Blocked and Failed from ordered events. Approval alone never counts as a successful send. A deterministic summary is available immediately. Setting the Convex variable `RECEIPT_AI_SUMMARY=yes` enables a separate paid summary for live UI runs. Only the calculated facts go to that request. Counts and lists remain code-generated.
 
-The sandbox is off by default. To enable it, configure `SANDBOX_USER_ID` and `SANDBOX_CHANNEL_ID` for a throwaway Composio connection with fictional messages, supply `COMPOSIO_API_KEY`, and set `RECEIPT_SANDBOX=yes` in Convex. It can read a message count only. Each browser ID gets two requests per hour, with a shared cap of twenty per hour because browser IDs can be reset. No owner channel is used as a fallback.
+Live counts require explicit server configuration. To enable them, configure `SANDBOX_USER_ID` and `SANDBOX_CHANNEL_ID` for a throwaway Composio connection with fictional messages, supply `COMPOSIO_API_KEY`, and set `RECEIPT_SANDBOX=yes` in Convex. It can read a message count only. Each browser ID gets two requests per hour, with a shared cap of twenty per hour because browser IDs can be reset. If the read is unavailable or rate-limited, visitors can still make decisions using labeled sample data. No owner channel is used as a fallback.
 
 ## Checks
 
-- `npm test` runs offline Mastra approval and receipt tests.
+- `npm test` runs offline Mastra approval, receipt and sandbox tests.
 - `CHECK_LOCAL_STORAGE=yes npm test` exercises Mastra suspend and resume with anonymous Convex storage and mocked providers.
 - `npm run check:local` requires a configured local backend. It verifies access controls, consumes two local sandbox rate-limit slots without calling Slack, and creates a rehearsal with duplicate decision attempts.
 - `npm run build` type-checks and builds the frontend. `npx tsc --noEmit -p tsconfig.json` checks backend and scripts.

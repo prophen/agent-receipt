@@ -17,7 +17,7 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 ## Build Break requirements (do not break these)
 - The app uses Convex plus partners whose SDKs are really imported in source: `@composio/core`, `@mastra/core` (and `@composio/mastra`, `@mastra/convex`). Keep real SDK calls in app code; README text does not count.
 - Public GitHub repo: https://github.com/prophen/agent-receipt
-- Live replay only at https://accurate-boar-505.convex.site/ on a dedicated free Convex team. Keep the full app local.
+- Public replay and interactive sandbox at https://accurate-boar-505.convex.site/ on a dedicated free Convex team. Keep the full app local.
 - `hackathon.md` at the repo root with the exact header labels in order (Project, Event [write "Build Break"], What it does, Live app, Repo, Frontend, Convex deployment, Components, Partner stack, Convex features, Auth, AI models, Started, Last updated), then "## Partner evidence" and "## Log". Add a Log entry for every work session and update "Last updated" (UTC ISO).
 
 ## Due
@@ -25,8 +25,8 @@ Agent Receipt is a live approval inbox plus a plain-English receipt for AI agent
 
 ## Remaining milestones (details in docs/plan.md section 8)
 - Live denial verified Dec 18. Any further model spending or Slack posts need separate approval.
-- The owner authorized the public replay only. Use the isolated build in `scripts/build-replay.mjs` for that target. Get permission before pushing changes or submitting.
-- Keep the optional sandbox off until a dedicated test connection is configured.
+- The owner authorized the public replay plus rate-limited counts from the throwaway Slack test channel. Drafts and decisions stay fictional and local to the browser. Use the isolated `npm run build:sandbox` output for that target. Get permission before pushing changes or submitting.
+- Never expose owner tools, live Slack posts or model calls through the public sandbox.
 
 ## Rules
 - **Never commit secrets** (API keys, tokens, connect links, `.env*`, `.convex/`). Use `.env.example` names only. Never print keys.

@@ -6,14 +6,14 @@
 - **Live app:** https://accurate-boar-505.convex.site/
 - **Repo:** https://github.com/prophen/agent-receipt
 - **Frontend:** React, TypeScript and Vite, with Convex React hooks in the local owner app
-- **Convex deployment:** accurate-boar-505 (public replay only), anonymous local backend for the full app
+- **Convex deployment:** accurate-boar-505 (public replay and sandbox), anonymous local backend for the full app
 - **Components:** none
 - **Partner stack:** convex, composio, mastra
 - **Convex features:** schema, indexes, queries, mutations, internal mutations, actions ("use node"), scheduled functions, realtime queries, HTTP actions
-- **Auth:** owner passphrase in Convex environment, public read-only replay
+- **Auth:** owner passphrase in Convex environment, public replay and rate-limited sandbox
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-20T22:39:28Z
+- **Last updated:** 2026-12-20T22:54:03Z
 
 ## Partner evidence
 
@@ -82,3 +82,8 @@
 - Recorded an 80-second 1080p Till Tape walkthrough of a Rehearsal run on the laptop and phone layouts, using the local anonymous backend. It shows reply 1 posted with the hold button, reply 2 refused, and reply 3 posted with later replies allowed. The receipt showed 3 done, 1 blocked and 0 failed. No Slack, model or cloud calls were made.
 - Added a voiceover version using the owner's ElevenLabs voice. The owner published it on YouTube (https://youtu.be/PMpgpxuMfrw). The README now links to it, with a thumbnail made from the app's Till Tape styles.
 - Added a plain-English "How it works" section to the README covering Mastra, Composio, Convex and OpenAI.
+
+### 2026-12-20 — Interactive sandbox
+- Published the replay and a sandbox on the existing free project. Composio reads up to ten messages in the configured test channel. Only the count and status reach the browser.
+- Visitors can sign or refuse two fictional replies, see the sample channel and receipt change, and try different choices without another Slack request. The public build has no owner tools or Slack send path.
+- Verified the production count, mobile and desktop controls, short-hold cancellation, refusals and run-scoped approval. All eleven tests passed. The local quota check accepted two requests and rejected the third.

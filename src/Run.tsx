@@ -62,13 +62,13 @@ function draftState(events: FeedEvent[], index: number): DraftState {
   return state;
 }
 
-function Line({ time, label, mark, tone }: { time: number; label: string; mark: string; tone: string }) {
+function Line({ time, label, mark, tone, as: Tag = "li" }: { time: number; label: string; mark: string; tone: string; as?: "li" | "div" }) {
   return (
-    <li className={`line ${tone}`}>
+    <Tag className={`line ${tone}`}>
       <time>+{time.toFixed(1)}s</time>
       <span className="what"><span>{label}</span><span className="lead" aria-hidden="true" /></span>
       <b>{mark}</b>
-    </li>
+    </Tag>
   );
 }
 
@@ -99,7 +99,7 @@ export function Tape({ prompt, status, context, label, startedAt, events, receip
               const text = draftText(event.argsPreview);
               return (
                 <li key={event.seq} className="drafted">
-                  <Line time={time} label={event.summary} mark="" tone="" />
+                  <Line as="div" time={time} label={event.summary} mark="" tone="" />
                   {state === "pending"
                     ? <p className="draft out">Reply {reply} is on the approval slip, waiting for you.</p>
                     : text && <p className={`draft ${state}`} dir="auto">

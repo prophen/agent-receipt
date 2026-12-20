@@ -1,3 +1,5 @@
+import { DraftEditor } from "./DraftEditor";
+import { validDraft } from "../lib/draft";
 import { useRef, useState } from "react";
 import { Playback } from "./Playback";
 import { Desk, HoldButton, Ledger, Slip, Tape } from "./Run";
@@ -20,6 +22,7 @@ export function Sandbox({ replay, read }: { replay: typeof recording; read: Read
   const [session, setSession] = useState<{ started: number; elapsed: number; result: SandboxResult | null }>();
   const [choices, setChoices] = useState<Choice[]>([]);
   const [always, setAlways] = useState(false);
+  const [edit, setEdit] = useState<string>();
   const active = useRef(false);
 
   async function start() {
@@ -58,14 +61,19 @@ export function Sandbox({ replay, read }: { replay: typeof recording; read: Read
   const { started, elapsed, result } = session;
   const { status, events, counts, replies, receipt } = sandboxRun(result, elapsed, choices);
   const draft = drafts[choices.length];
+  const text = edit ?? draft?.reply;
   const source = !result ? "Checking Slack…" : result.kind === "live" ? "Live count · fictional replies" : "Sample data · offline";
   function decide(decision: Choice["decision"]) {
+    if (decision !== "denied" && !validDraft(text)) return;
+    const editedText = decision !== "denied" && text !== draft.reply ? text : undefined;
     setChoices(previous => previous.length === choices.length
-      ? [...previous, { decision, at: Date.now() - started }] : previous);
+      ? [...previous, { decision, editedText, at: Date.now() - started }] : previous);
+    setEdit(undefined);
     setAlways(false);
   }
   function reset() {
     setChoices([]);
+    setEdit(undefined);
     setAlways(false);
     window.scrollTo(0, 0);
   }
@@ -74,13 +82,14 @@ export function Sandbox({ replay, read }: { replay: typeof recording; read: Read
     ? <Slip title="Counting messages…" meta="Only the count leaves the server. The sample replies stay in this tab." />
     : receipt
       ? <Slip title="Sample channel · #launch" meta="Only the replies you allowed appear here.">
-          {replies.map(reply => <blockquote key={reply}>{reply}</blockquote>)}
+          {replies.map((reply, index) => <blockquote key={index}>{reply}</blockquote>)}
           {!replies.length && <p>No replies were added.</p>}
           <button className="primary" onClick={reset}>Try different decisions</button>
         </Slip>
-      : <Slip key={draft.name} title={`Reply to ${draft.name} in #launch?`} meta={`Sample question · “${draft.question}”`} message={draft.reply}>
+      : <Slip key={draft.name} title={`Reply to ${draft.name} in #launch?`} meta={`Sample question · “${draft.question}”`}>
+          <DraftEditor original={draft.reply} value={text} onChange={setEdit} />
           <div className="choices">
-            <HoldButton onHold={() => decide(always ? "always_approved" : "approved")}>{always ? "Sign both" : "Sign reply"}</HoldButton>
+            <HoldButton key={JSON.stringify([text, always])} disabled={!validDraft(text)} onHold={() => decide(always ? "always_approved" : "approved")}>{always ? "Sign both" : "Sign reply"}</HoldButton>
             <button type="button" className="refuse" onClick={() => decide("denied")}>Don’t post<small>One tap</small></button>
           </div>
           {choices.length === 0 && <label className="check">

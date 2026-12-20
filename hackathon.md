@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public replay and rate-limited sandbox
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-20T22:54:03Z
+- **Last updated:** 2026-12-20T23:02:13Z
 
 ## Partner evidence
 
@@ -87,3 +87,7 @@
 - Published the replay and a sandbox on the existing free project. Composio reads up to ten messages in the configured test channel. Only the count and status reach the browser.
 - Visitors can sign or refuse two fictional replies, see the sample channel and receipt change, and try different choices without another Slack request. The public build has no owner tools or Slack send path.
 - Verified the production count, mobile and desktop controls, short-hold cancellation, refusals and run-scoped approval. All eleven tests passed. The local quota check accepted two requests and rejected the third.
+
+### 2026-12-20 — Editable replies
+- Added draft editing and original-text review to the public sandbox, local rehearsal and owner approval flow. Refusing discards edits. The recorded replay stays read-only.
+- Verified the signed wording and fixed destination with mocked Slack calls and checked duplicate decisions on local Convex. Published the isolated sandbox and tested edits, refusal and reset in Chrome. No messages were posted.

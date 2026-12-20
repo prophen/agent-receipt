@@ -58,7 +58,7 @@ Open the address Vite prints. **Replay** shows a recorded test-channel run with 
 
 Choose **Run on a sandbox channel** to try two decisions. The sandbox counts up to ten recent messages from a throwaway Slack channel. The browser receives only the count and a status. The sample questions and proposed replies are fictional and stay in the browser.
 
-Try holding **Sign reply** for Sam, then refuse Jo’s draft because the launch date is unconfirmed. The sample channel shows just Sam’s reply. The receipt shows two completed actions (the read and a simulated send), one block and no failures. **Try different decisions** reuses the same count.
+Edit Sam’s draft, then hold **Sign reply**. Refuse Jo’s draft because the launch date is unconfirmed. The sample channel shows your version of Sam’s reply. Choose **Restore original** before signing to undo an edit, or **Edited · view original** afterward to compare versions. Refusing discards unsaved edits. The receipt shows two completed actions (the read and a simulated send), one block and no failures. **Try different decisions** reuses the same count.
 
 The free Convex deployment has two public routes. `GET /` serves the replay and interactive page. `POST /sandbox` accepts a visitor ID and can only request a count from the server-configured channel. There is no owner login, Slack send capability, model or private run database in that build.
 
@@ -79,7 +79,7 @@ Use only a throwaway Slack workspace. The toolkit posts as the connected user. L
 3. Run `npm run configure` again. It copies the supplied settings and local Mastra storage credential to anonymous Convex. Omitted settings keep their earlier values. Reconfigure if the local backend is recreated.
 4. In **Owner**, choose **Read only** to inspect up to ten messages, or **Draft replies** to request a follow-up. Check the exact channel ID and text before approving. **Always allow** also authorizes subsequent sends in that run. **Deny** skips the send entirely.
 
-The live agent uses Mastra and gpt-4.1-mini. Convex stores suspended state via `@mastra/convex`. A local approval pauses each new draft before Composio can execute a send. An approved draft must match the stored channel and text. Composio also requires approval on the send tool. A decision and its scheduled resume commit together. A stale or duplicate decision cannot schedule another resume.
+The live agent uses Mastra and gpt-4.1-mini. Convex stores suspended state via `@mastra/convex`. A local approval pauses each new draft before Composio can execute a send. The suspended draft must match the stored channel and original text. You can revise up to 3,000 characters before signing. The approval records the revision separately and sends that wording to the same channel. Composio also requires approval on the send tool. A decision and its scheduled resume commit together. A stale or duplicate decision cannot schedule another resume.
 
 ## Receipts and sandbox
 

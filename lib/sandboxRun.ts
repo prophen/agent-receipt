@@ -1,3 +1,4 @@
+import { validDraft } from "./draft";
 import type { SandboxResult } from "./runSandbox";
 import { receiptFacts } from "./receiptFacts";
 
@@ -6,7 +7,7 @@ export const drafts = [
   { name: "Jo", question: "Has the launch date been confirmed?", reply: "Jo, we’re launching on Friday. You can announce it today." },
 ];
 
-export type Choice = { decision: "approved" | "denied" | "always_approved"; at: number };
+export type Choice = { decision: "approved" | "denied" | "always_approved"; at: number; editedText?: string };
 type Step = { seq: number; offsetMs: number; kind: string; summary: string; status: string; toolSlug: string; argsPreview?: string };
 
 // All writes are simulated in this tab. Only a bounded count can come from Slack.
@@ -33,6 +34,7 @@ export function sandboxRun(result: SandboxResult | null, elapsed: number, choice
     for (const [i, draft] of drafts.entries()) {
       log(time, "tool_call", "Drafted a reply to " + draft.name, "running", send, draft.reply);
       let denied = false;
+      let reply = draft.reply;
       if (!allow) {
         log(time, "approval_requested", "Review this reply", "pending", send);
         const choice = choices[i];
@@ -40,9 +42,14 @@ export function sandboxRun(result: SandboxResult | null, elapsed: number, choice
         time = choice.at;
         denied = choice.decision === "denied";
         allow = choice.decision === "always_approved";
-        log(time, "approval_decided", denied ? "You refused this reply" : allow ? "You signed for this run" : "You signed this reply", choice.decision, send);
+        const edited = denied ? undefined : choice.editedText;
+        if (edited !== undefined) {
+          if (!validDraft(edited)) throw new Error("Invalid draft edit");
+          reply = edited;
+        }
+        log(time, "approval_decided", denied ? "You refused this reply" : allow ? "You signed for this run" : "You signed this reply", choice.decision, send, edited);
       }
-      if (!denied) replies.push(draft.reply);
+      if (!denied) replies.push(reply);
       log(time, "tool_result", denied ? "Kept out of #launch" : "Simulated send", denied ? "denied" : "completed", send);
     }
   }

@@ -1,3 +1,5 @@
+import { DraftEditor } from "./DraftEditor";
+import { validDraft } from "../lib/draft";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -61,23 +63,25 @@ function TaskForm({ owner, connected, setup }: { owner: string; connected: boole
 type Decision = "approved" | "denied" | "always_approved";
 type Request = Pick<Doc<"approvals">, "_id" | "toolSlug"> & { channel?: string; message?: string };
 
-function ApprovalSlip({ owner, request, enabled, rehearsal }: {
-  owner: string; request: Request; enabled: boolean; rehearsal: boolean;
+function ApprovalSlip({ owner, request, enabled, rehearsal, editable }: {
+  owner: string; request: Request; enabled: boolean; rehearsal: boolean; editable: boolean;
 }) {
   const decide = useMutation(api.runs.decide);
   const [pending, setPending] = useState(false);
   const [always, setAlways] = useState(false);
   const [error, setError] = useState("");
   const { _id, toolSlug, channel, message } = request;
+  const [text, setText] = useState(message ?? "");
   const disabled = pending || !enabled;
   const complete = toolSlug === "SLACK_SEND_MESSAGE" && channel && message;
 
   async function respond(decision: Decision) {
-    if (disabled || (!complete && decision !== "denied")) return;
+    if (disabled || ((!complete || !validDraft(text)) && decision !== "denied")) return;
     setPending(true);
     setError("");
     try {
-      await decide({ owner, approvalId: _id, decision });
+      const editedText = decision !== "denied" && text !== message ? text : undefined;
+      await decide({ owner, approvalId: _id, decision, editedText });
     } catch (error) {
       setError(error instanceof ConvexError ? String(error.data) : "Couldn’t save your decision. Please try again.");
       setPending(false);
@@ -87,10 +91,11 @@ function ApprovalSlip({ owner, request, enabled, rehearsal }: {
   const where = rehearsal ? "Rehearsal: nothing reaches Slack." : "Signing posts this to Slack as you.";
   return (
     <Slip title={complete ? <>Post this reply in <bdi>{channel}</bdi>?</> : "Review this Slack post"}
-      meta={where} message={complete ? message : undefined}>
+      meta={where} message={complete && !editable ? message : undefined}>
+      {complete && editable && <DraftEditor original={message!} value={text} onChange={setText} disabled={disabled} />}
       {!complete && <p role="alert">The full message or channel is unavailable. You can only refuse this request.</p>}
       <div className="choices">
-        {complete && <HoldButton disabled={disabled} onHold={() => respond(always ? "always_approved" : "approved")}>
+        {complete && <HoldButton key={JSON.stringify([text, always])} disabled={disabled || !validDraft(text)} onHold={() => respond(always ? "always_approved" : "approved")}>
           {always ? "Post all" : "Post reply"}
         </HoldButton>}
         <button type="button" className="refuse" onClick={() => respond("denied")} disabled={disabled}>
@@ -126,7 +131,7 @@ export function Owner({ owner, connected, setup }: { owner: string; connected: b
 
   const slip = request && run
     ? <ApprovalSlip key={request._id} request={request} owner={owner}
-        enabled={connected && run.status === "waiting_approval"} rehearsal={rehearsal} />
+        enabled={connected && run.status === "waiting_approval"} rehearsal={rehearsal} editable={rehearsal || run.mode === "reply"} />
     : !busy ? <TaskForm owner={owner} connected={connected} setup={setup} />
     : <Slip title="Nothing to sign" meta="The agent is reading or drafting. Any Slack post stops here first." />;
 

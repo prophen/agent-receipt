@@ -66,3 +66,14 @@ test("count endpoint rejects cross-origin requests, denies over quota and never 
   response = 7;
   assert.deepEqual(await (await request(site)).json(), { kind: "live", count: 7 });
 });
+
+test("only the signed draft changes and refused edits are discarded", () => {
+  const editedText = "Sam, thanks!\nI’ll check again tomorrow.";
+  const run = sandboxRun(live, 100, [{ ...sign, editedText }, { ...refuse, editedText: "Discard me" }]);
+  assert.deepEqual(run.replies, [editedText]);
+  assert.deepEqual(run.events.filter(e => e.kind === "approval_decided").map(e => e.argsPreview), [editedText, undefined]);
+  const auto = sandboxRun(live, 100, [{ ...sign, decision: "always_approved", editedText }]);
+  assert.equal(auto.replies[0], editedText);
+  assert.match(auto.replies[1], /^Jo,/);
+  assert.throws(() => sandboxRun(live, 100, [{ ...sign, editedText: "  " }]));
+});

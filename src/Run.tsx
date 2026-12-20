@@ -50,16 +50,16 @@ type DraftState = "pending" | "approved" | "denied" | "always_approved" | "auto"
 const stamps: Partial<Record<DraftState, string>> = { approved: "SIGNED", always_approved: "SIGNED", auto: "AUTO", denied: "NOT SENT" };
 
 // Follow each drafted send to its decision, if it has one yet.
-function draftState(events: FeedEvent[], index: number): DraftState {
+function draftState(events: FeedEvent[], index: number): { state: DraftState; editedText?: string } {
   let state: DraftState = "open";
   for (const event of events.slice(index + 1)) {
     if (event.toolSlug !== SEND) continue;
     if (event.kind === "tool_call") break;
     if (event.kind === "approval_requested") state = "pending";
-    if (event.kind === "approval_decided") return event.status as DraftState;
-    if (event.kind === "tool_result" && event.status === "completed" && state === "open") return "auto";
+    if (event.kind === "approval_decided") return { state: event.status as DraftState, editedText: event.argsPreview };
+    if (event.kind === "tool_result" && event.status === "completed" && state === "open") return { state: "auto" };
   }
-  return state;
+  return { state };
 }
 
 function Line({ time, label, mark, tone, as: Tag = "li" }: { time: number; label: string; mark: string; tone: string; as?: "li" | "div" }) {
@@ -95,8 +95,9 @@ export function Tape({ prompt, status, context, label, startedAt, events, receip
             const time = seconds(events, event);
             if (event.kind === "tool_call" && event.toolSlug === SEND) {
               reply++;
-              const state = draftState(events, index);
-              const text = draftText(event.argsPreview);
+              const { state, editedText } = draftState(events, index);
+              const original = draftText(event.argsPreview);
+              const text = editedText ?? original;
               return (
                 <li key={event.seq} className="drafted">
                   <Line as="div" time={time} label={event.summary} mark="" tone="" />
@@ -106,6 +107,7 @@ export function Tape({ prompt, status, context, label, startedAt, events, receip
                       <span className="txt">{text}</span>
                       {stamps[state] && <span className={`stamp ${state}`}>{stamps[state]}</span>}
                     </p>}
+                  {editedText && <details><summary>Edited · view original</summary><p dir="auto">{original}</p></details>}
                 </li>
               );
             }
@@ -168,7 +170,7 @@ export function HoldButton({ onHold, disabled, children }: { onHold: () => void;
   return (
     <button type="button" className={`hold${holding ? " holding" : ""}`} disabled={disabled}
       onPointerDown={event => { event.preventDefault(); event.currentTarget.focus(); start(); }}
-      onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={event => event.preventDefault()}
+      onBlur={stop} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={event => event.preventDefault()}
       onKeyDown={event => { if (key(event)) { event.preventDefault(); if (!event.repeat) start(); } }}
       onKeyUp={event => { if (key(event)) stop(); }}>
       <span className="fill" aria-hidden="true" />

@@ -187,3 +187,18 @@ progress::-webkit-progress-value { background: var(--amber); }
   .sandbox h2 { display: none; }
   .sandbox p { max-width: none; }
 }
+
+.draft-editor { margin-bottom: 14px; }
+.draft-editor > div { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+.draft-editor label { font-size: 14px; font-weight: 650; }
+.draft-editor button.quiet { color: var(--blue); font-size: 13px; min-height: 36px; }
+.draft-editor textarea {
+  display: block; width: 100%; min-height: 92px; max-height: 36vh; resize: vertical;
+  padding: 10px 12px; border: 1px solid #b9b2a2; border-left: 3px solid var(--blue);
+  font: 16px/1.4 Inter, system-ui, sans-serif; color: var(--ink); background: white;
+}
+.draft-editor textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.draft-editor small { margin-top: 5px; }
+.drafted details { margin: 0 0 10px; color: var(--fade); }
+.drafted summary { cursor: pointer; }
+.drafted details p { white-space: pre-wrap; }

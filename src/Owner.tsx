@@ -131,7 +131,7 @@ export function Owner({ owner, connected, setup }: { owner: string; connected: b
     : <Slip title="Nothing to sign" meta="The agent is reading or drafting. Any Slack post stops here first." />;
 
   return (
-    <Desk mode={request ? "deciding" : busy ? "watching" : "starting"}
+    <Desk mode={request ? "deciding" : busy ? "watching" : run ? "finished" : "starting"}
       side={<Ledger status={run?.status ?? "queued"} counts={counts}>
         <p>Reads and drafts print on their own. A Slack post stops the tape until you sign or refuse it.</p>
       </Ledger>}

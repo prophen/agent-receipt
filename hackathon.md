@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public replay and rate-limited sandbox
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-20T23:16:12Z
+- **Last updated:** 2026-12-20T23:27:28Z
 
 ## Partner evidence
 
@@ -94,3 +94,6 @@
 
 ### 2026-12-20 — README walkthrough
 - Walked through Sam’s checkout question and Jo’s unconfirmed launch date, including the approval choices, receipt counts and how to try the scenario without posting to Slack.
+
+### 2026-12-20 — Social previews
+- Added a 1200 × 630 receipt card using the Dec 18 replay counts, Open Graph and X metadata. Built all three targets and checked that both public image handlers return the original PNG locally.

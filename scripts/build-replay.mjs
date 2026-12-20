@@ -51,6 +51,11 @@ await writeFile(join(dir, "package.json"), JSON.stringify({ private: true, type:
 await writeFile(join(dir, "convex", "http.js"), `import { httpActionGeneric, httpRouter } from "convex/server";
 const http = httpRouter();
 const html = ${JSON.stringify(html)};
+const image = "${readFileSync("public/agent-receipt.png", "base64")}";
+http.route({ path: "/agent-receipt.png", method: "GET", handler: httpActionGeneric(async () =>
+  new Response(Uint8Array.from(atob(image), c => c.charCodeAt(0)), {
+    headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
+  })) });
 http.route({ path: "/", method: "GET", handler: httpActionGeneric(async () =>
   new Response(html, { headers: ${JSON.stringify(headers)} })) });
 ${sandbox ? 'import { sandboxRoute } from "./sandboxRoute"; http.route({ path: "/sandbox", method: "POST", handler: sandboxRoute });' : ""}

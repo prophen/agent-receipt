@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public replay and rate-limited sandbox
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-20T23:27:28Z
+- **Last updated:** 2026-12-20T23:28:34Z
 
 ## Partner evidence
 
@@ -97,3 +97,6 @@
 
 ### 2026-12-20 — Social previews
 - Added a 1200 × 630 receipt card using the Dec 18 replay counts, Open Graph and X metadata. Built all three targets and checked that both public image handlers return the original PNG locally.
+
+### 2026-12-20 — Public preview release
+- Deployed the isolated sandbox with the social card. Verified the live Open Graph and X image links and matched the downloaded PNG byte for byte against the local file.

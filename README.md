@@ -80,7 +80,7 @@ Choose **Run on a sandbox channel** to try two decisions. The sandbox counts up 
 
 Choose **Restore original** before signing to undo an edit, or **Edited · view original** afterward to compare versions. Refusing discards unsaved edits. The receipt shows two completed actions (the read and a simulated send), one block and no failures. **Try different decisions** reuses the same count.
 
-The free Convex deployment has two public routes. `GET /` serves the replay and interactive page. `POST /sandbox` accepts a visitor ID and can only request a count from the server-configured channel. There is no owner login, Slack send capability, model or private run database in that build.
+The free Convex deployment has three public routes. `GET /` serves the replay and interactive page. `GET /agent-receipt.png` serves the social preview image. `POST /sandbox` accepts a visitor ID and can only request a count from the server-configured channel. There is no owner login, Slack send capability, model or private run database in that build.
 
 `npm run build:sandbox` creates an isolated temporary project and prints its path. `npm run build:replay` creates the playback-only alternative. Never deploy the root owner app to the public project.
 

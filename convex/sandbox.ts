@@ -1,12 +1,12 @@
 "use node";
 import { Composio } from "@composio/core";
-import { internalAction } from "./_generated/server";
+import { internalActionGeneric } from "convex/server";
 
-export const read = internalAction({
+export const read = internalActionGeneric({
   args: {},
   handler: async () => {
     const { SANDBOX_USER_ID, SANDBOX_CHANNEL_ID, COMPOSIO_API_KEY } = process.env;
-    if (!SANDBOX_USER_ID || !SANDBOX_CHANNEL_ID || !COMPOSIO_API_KEY) return "Sandbox connection is not configured.";
+    if (!SANDBOX_USER_ID || !SANDBOX_CHANNEL_ID || !COMPOSIO_API_KEY) return null;
     const slug = "SLACK_FETCH_CONVERSATION_HISTORY";
     try {
       const client = new Composio({ apiKey: COMPOSIO_API_KEY });
@@ -17,9 +17,9 @@ export const read = internalAction({
       const data = result.data as { messages?: unknown; data?: { messages?: unknown } };
       const messages = data?.messages ?? data?.data?.messages;
       if (result.resultType === "completed" && Array.isArray(messages)) {
-        return `Read ${messages.length} recent sandbox message${messages.length === 1 ? "" : "s"}. Nothing was sent.`;
+        return Math.min(messages.length, 10);
       }
     } catch { /* Do not return provider errors or workspace details. */ }
-    return "The sandbox channel could not be read. Try the replay instead.";
+    return null;
   },
 });

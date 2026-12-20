@@ -17,7 +17,7 @@ const replay = await visitor.query(api.replay.get);
 assert.equal(replay.receipt.blocked.length, 1);
 const id = randomUUID();
 for (const expected of [true, true, false]) {
-  assert.equal(await client.mutation(admin.replay.reserve, { visitor: id }), expected);
+  assert.equal(await client.mutation(admin.sandboxLimits.reserve, { visitor: id }), expected);
 }
 const current = await visitor.query(api.runs.latest, { owner });
 if (current && !current.demo && ["running", "queued", "waiting_approval"].includes(current.status)) {

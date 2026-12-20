@@ -12,6 +12,7 @@
   },
   "include": [
     "convex",
-    "scripts"
+    "scripts",
+    "release"
   ]
 }

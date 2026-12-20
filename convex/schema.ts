@@ -61,6 +61,7 @@ export default defineSchema({
     toolCallId: v.optional(v.string()),
     toolSlug: v.string(),
     humanMessage: v.string(),
+    editedText: v.optional(v.string()),
     argsPreview: v.string(),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("always_approved"),
       v.literal("denied"), v.literal("expired")),

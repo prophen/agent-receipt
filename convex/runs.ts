@@ -1,3 +1,4 @@
+import { validDraft } from "../lib/draft";
 import { isOwner, requireOwner } from "./owner";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
@@ -43,17 +44,21 @@ export const createApproval = internalMutation({
 
 // What the phone calls. Public. Never touches approvalSecrets.
 export const decide = mutation({
-  args: { owner: v.string(), approvalId: v.id("approvals"), decision: v.union(v.literal("approved"), v.literal("always_approved"), v.literal("denied")) },
-  handler: async (ctx, { owner, approvalId, decision }) => {
+  args: { owner: v.string(), approvalId: v.id("approvals"), editedText: v.optional(v.string()), decision: v.union(v.literal("approved"), v.literal("always_approved"), v.literal("denied")) },
+  handler: async (ctx, { owner, approvalId, decision, editedText }) => {
     requireOwner(owner);
     const ap = await ctx.db.get(approvalId);
     if (!ap || ap.status !== "pending") throw new ConvexError("This request was already decided.");
     const run = await ctx.db.get(ap.runId);
     if (!run || run.status !== "waiting_approval") throw new ConvexError("This run isn’t waiting for approval.");
-    await ctx.db.patch(approvalId, { status: decision, decidedAt: Date.now() });
+    if (editedText !== undefined && (decision === "denied" || ap.toolSlug !== "SLACK_SEND_MESSAGE" ||
+        (run.mode !== "reply" && run.mode !== "rehearsal") || !validDraft(editedText))) {
+      throw new ConvexError("Invalid draft edit.");
+    }
+    await ctx.db.patch(approvalId, { status: decision, editedText, decidedAt: Date.now() });
     const last = await ctx.db.query("events").withIndex("by_run_seq", (q) => q.eq("runId", ap.runId)).order("desc").first();
     await ctx.db.insert("events", { runId: ap.runId, seq: (last?.seq ?? 0) + 1, ts: Date.now(), kind: "approval_decided",
-      toolSlug: ap.toolSlug, status: decision, summary: decision === "denied" ? "You denied this message" :
+      toolSlug: ap.toolSlug, argsPreview: editedText, status: decision, summary: decision === "denied" ? "You denied this message" :
         decision === "approved" ? "You approved this message" : "You allowed this tool for this run" });
     if (run.mode === "reply" || run.mode === "rehearsal") {
       await ctx.db.patch(run._id, { status: "running" });

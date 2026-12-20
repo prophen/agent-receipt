@@ -1,3 +1,4 @@
+import { draftLimit, validDraft } from "./draft";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Agent } from "@mastra/core/agent";
@@ -11,7 +12,7 @@ export type Hooks = {
   log: (e: { kind: string; summary: string; toolSlug?: string; status?: string; argsPreview?: string }) => Promise<void>;
   createApproval: (a: { toolCallId?: string; toolSlug: string; humanMessage: string; argsPreview: string;
     requestState?: string; questionIds: string[]; fullArgs: unknown }) => Promise<string>;
-  loadApproval: (approvalId: string) => Promise<{ status: string; requestState?: string; questionIds: string[]; fullArgs: any }>;
+  loadApproval: (approvalId: string) => Promise<{ status: string; editedText?: string; requestState?: string; questionIds: string[]; fullArgs: any }>;
 };
 
 // Slugs match the live Composio Slack toolkit (same names in the v3 and v3.1 catalogs, no doubled prefixes):
@@ -195,7 +196,7 @@ export function slackTools(session: SlackSession, hooks: Hooks, channel: string,
 
   const send = createTool({
     id: SEND, description: "Request approval to post one exact message in the test channel.",
-    inputSchema: z.object({ markdown_text: z.string().min(1).max(3000) }),
+    inputSchema: z.object({ markdown_text: z.string().min(1).max(draftLimit) }),
     suspendSchema: z.object({ approvalId: z.string(), message: z.string() }),
     resumeSchema: z.object({ approvalId: z.string() }),
     execute: async ({ markdown_text }, ctx) => {
@@ -207,7 +208,7 @@ export function slackTools(session: SlackSession, hooks: Hooks, channel: string,
       if (decision) {
         if (!expectedApproval || decision.approvalId !== expectedApproval) throw new Error("Invalid resume");
         expectedApproval = undefined;
-        const { fullArgs, status } = await hooks.loadApproval(decision.approvalId);
+        const { fullArgs, status, editedText } = await hooks.loadApproval(decision.approvalId);
         if (fullArgs.channel !== channel || fullArgs.markdown_text !== markdown_text) throw new Error("Approval no longer matches this draft");
         if (status === "denied") {
           state.resumed = true;
@@ -217,7 +218,11 @@ export function slackTools(session: SlackSession, hooks: Hooks, channel: string,
           return denied;
         }
         if (status !== "approved" && status !== "always_approved") throw new Error("Missing decision");
-        if (blocked.has(argsPreview)) throw new Error("Message already denied");
+        if (editedText !== undefined) {
+          if (!validDraft(editedText)) throw new Error("Invalid draft edit");
+          args.markdown_text = editedText;
+        }
+        if (blocked.has(argsPreview) || blocked.has(JSON.stringify(args))) throw new Error("Message already denied");
         state.resumed = true;
         state.always = status === "always_approved";
       } else {

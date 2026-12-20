@@ -23,7 +23,7 @@ function hooksFor(ctx: ActionCtx, runId: Id<"runs">): Hooks {
     loadApproval: async (approvalId) => {
       const { approval, secret } = await ctx.runQuery(internal.runs.getApprovalInternal, { approvalId: approvalId as Id<"approvals"> });
       if (!approval || !secret || approval.runId !== runId || approval.toolSlug !== SEND) throw new Error("Invalid approval");
-      return { status: approval.status, requestState: secret.requestState, questionIds: secret.questionIds, fullArgs: secret.fullArgs };
+      return { status: approval.status, editedText: approval.editedText, requestState: secret.requestState, questionIds: secret.questionIds, fullArgs: secret.fullArgs };
     },
   };
 }

@@ -33,15 +33,31 @@ async function waitFor<T>(read: () => Promise<T>) {
   }
   throw new Error("Timed out waiting for the rehearsal.");
 }
+let firstDraft = "";
+const edit = "I’ll check the build again on Monday.";
 for (const decision of ["approved", "approved", "denied"] as const) {
   const card = await waitFor(async () => (await visitor.query(api.runs.listApprovals, args)).find(a => a.status === "pending"));
   assert.ok(card.message && card.channel === "#launch" && !("fullArgs" in card));
-  const response = { owner, approvalId: card._id, decision };
+  const response = { owner, approvalId: card._id, decision, editedText: firstDraft ? undefined : edit };
+  if (!firstDraft) {
+    firstDraft = card.message;
+    for (const editedText of ["  ", "x".repeat(3001)]) {
+      await assert.rejects(visitor.mutation(api.runs.decide, { ...response, editedText }), /Invalid draft edit/);
+    }
+  }
+  if (decision === "denied") {
+    await assert.rejects(visitor.mutation(api.runs.decide, { ...response, editedText: edit }), /Invalid draft edit/);
+  }
   await assert.rejects(visitor.mutation(api.runs.decide, { ...response, owner: invalid }), /Invalid passphrase/);
   const results = await Promise.allSettled([visitor.mutation(api.runs.decide, response), visitor.mutation(api.runs.decide, response)]);
   assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
 }
 const receipt = await waitFor(() => visitor.query(api.receipts.get, args));
+const cards = await visitor.query(api.runs.listApprovals, args);
+assert.equal(cards[0].message, firstDraft);
+assert.equal(cards[0].editedText, edit);
+const events = await visitor.query(api.runs.listEvents, args);
+assert.deepEqual(events.filter(e => e.kind === "approval_decided").map(e => e.argsPreview), [edit, undefined, undefined]);
 assert.deepEqual(receipt.counts, { did: 3, blocked: 1, failed: 0 });
 await assert.rejects(visitor.query(api.receipts.get, { ...args, owner: invalid }), /Invalid passphrase/);
 console.log("Owner checks, storage isolation, sandbox limits, duplicate decisions and rehearsal receipt passed.");

@@ -13,7 +13,7 @@ const first = "The checkout build is on staging. ".repeat(15);
 const second = "I can check the mobile layout.";
 const third = "The review is Thursday.";
 
-function fixture() {
+function fixture(editedText?: string) {
   const cards: Parameters<Hooks["createApproval"]>[0][] = [];
   const events: Parameters<Hooks["log"]>[0][] = [];
   const calls: Parameters<typeof mockSession.execute>[] = [];
@@ -27,7 +27,7 @@ function fixture() {
   const hooks: Hooks = {
     log: async event => { events.push(event); },
     createApproval: async card => String(cards.push(card)),
-    loadApproval: async id => ({ status, questionIds: [], fullArgs: cards[Number(id) - 1].fullArgs }),
+    loadApproval: async id => ({ status, editedText, questionIds: [], fullArgs: cards[Number(id) - 1].fullArgs }),
   };
   return {
     cards, events, calls,
@@ -118,4 +118,28 @@ test("always allow cannot repeat a previously denied draft", async () => {
   await execute(tools, second, "1");
   await execute(tools, first);
   assert.ok(f.calls.every(([, args]) => args.markdown_text === second));
+});
+
+test("an edit changes only the signed message after matching the suspended draft", async () => {
+  const edited = "Sam, please wait.\nI’ll confirm tomorrow.";
+  const f = fixture(edited);
+  await execute(f.tools(), first);
+  f.decide("approved");
+  await assert.rejects(async () => execute(f.tools("1"), second, "1"));
+  assert.equal(f.calls.length, 0);
+  await execute(f.tools("1"), first, "1");
+  assert.equal(f.calls.length, 2);
+  for (const [, args] of f.calls) assert.deepEqual(args, { channel, markdown_text: edited });
+  assert.deepEqual(f.cards[0].fullArgs, { channel, markdown_text: first });
+});
+
+test("invalid or previously denied edits cannot reach Slack", async () => {
+  for (const edit of [" ", "x".repeat(3001), second]) {
+    const f = fixture(edit);
+    await execute(f.tools(), first);
+    f.decide("approved");
+    const tools = f.tools("1", [JSON.stringify({ channel, markdown_text: second })]);
+    await assert.rejects(async () => execute(tools, first, "1"));
+    assert.equal(f.calls.length, 0);
+  }
 });

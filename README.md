@@ -4,6 +4,34 @@ Review the exact message an AI agent wants to post to Slack. Approve it from ano
 
 Built for Build Break, December 14–20, 2026. [Watch the read-only replay](https://accurate-boar-505.convex.site/). The full owner app runs on anonymous local Convex.
 
+## How it works
+
+Agent Receipt lets an AI agent work in Slack without posting anything you haven’t seen. The agent can read on its own. Before it posts, it stops and shows you the exact message and channel. You hold a button to post or tap once to refuse. When the run ends, you get a plain-English receipt: what it **did**, what was **blocked** and what **failed**.
+
+### How the services fit together
+
+**Mastra (`@mastra/core`) runs the agent.** The agent uses gpt-4.1-mini to decide its next step, such as reading the channel or drafting a reply. When it reaches a Slack send, it pauses mid-task and saves its place. After you decide, it resumes from that point.
+
+**Composio (`@composio/core`, `@composio/mastra`) connects to Slack.** It gives the agent real Slack tools, such as reading channel history and sending a message, so the app never handles Slack logins directly. Reads go straight through. A send is held until you approve it. If you refuse, the agent is told that you said no, so it reports your decision instead of a permissions error.
+
+**Convex keeps the live record.** Every run, event, approval and receipt is stored in Convex. Your laptop and phone both subscribe to that record, so a decision on one screen appears on the other immediately. Convex also:
+- stores the paused agent’s saved state (`@mastra/convex`)
+- schedules the next step after you decide
+- runs the background jobs
+- serves the public replay from a separate deployment
+
+**OpenAI is the model, plus an optional summary.** The receipt’s counts come from the event log, not from the model, so the receipt can’t claim a post that didn’t happen. On live runs, a short model-written summary may be added on top of those counts.
+
+### One run, start to finish
+
+1. You enter a task, such as “Follow up on unanswered questions.”
+2. Mastra asks Composio to read the Slack channel. Convex logs the read.
+3. Mastra drafts a reply and tries to send it. The run pauses, and Convex shows the approval slip on every open screen.
+4. You hold to post or tap to refuse. Convex saves the decision and Mastra resumes. Composio sends the message, or the agent is told no.
+5. When the run finishes, Convex builds the receipt from the logged events.
+
+**Rehearsal mode** runs the same approval and receipt flow with made-up messages. It makes no Slack or model calls, so it’s free and safe to demo.
+
 ## Run the app locally
 
 Use Node 22.12+ and npm. In the first terminal run

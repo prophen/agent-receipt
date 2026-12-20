@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public replay and rate-limited sandbox
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-20T23:02:13Z
+- **Last updated:** 2026-12-20T23:16:12Z
 
 ## Partner evidence
 
@@ -91,3 +91,6 @@
 ### 2026-12-20 — Editable replies
 - Added draft editing and original-text review to the public sandbox, local rehearsal and owner approval flow. Refusing discards edits. The recorded replay stays read-only.
 - Verified the signed wording and fixed destination with mocked Slack calls and checked duplicate decisions on local Convex. Published the isolated sandbox and tested edits, refusal and reset in Chrome. No messages were posted.
+
+### 2026-12-20 — README walkthrough
+- Walked through Sam’s checkout question and Jo’s unconfirmed launch date, including the approval choices, receipt counts and how to try the scenario without posting to Slack.

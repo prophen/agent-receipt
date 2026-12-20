@@ -13,7 +13,7 @@
 - **Auth:** owner passphrase in Convex environment, public read-only replay
 - **AI models:** openai/gpt-4.1-mini
 - **Started:** 2026-12-15T06:55:00Z
-- **Last updated:** 2026-12-20T21:42:49Z
+- **Last updated:** 2026-12-20T21:47:13Z
 
 ## Partner evidence
 
@@ -76,3 +76,4 @@
 ### 2026-12-20 — Rehearsal against local Convex
 - Ran the Till Tape owner app against the local anonymous backend and completed a rehearsal. Reply 1 was posted with the hold button, reply 2 was refused, and reply 3 was posted with later replies allowed. Releasing the hold early sent nothing. The receipt counted 3 done, 1 blocked and 0 failed from 14 logged events. No Slack, model or cloud calls were made.
 - Fixed invalid list markup on the tape: drafted replies nested one list item inside another.
+- On phones, a finished run now keeps its receipt at the top, with the form for the next run below it. Before the first run the form still comes first. Desktop is unchanged.

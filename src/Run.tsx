@@ -207,9 +207,10 @@ export function Ledger({ status, counts, children }: {
 }
 
 // Desktop: status, tape and slip side by side. Phone: the slip docks under the tape
-// while a decision is open, and comes first when there is a new run to start.
+// while a decision is open, and comes first only before the first run. Once a run
+// finishes, its receipt stays on top and the form for the next run sits below it.
 export function Desk({ side, tape, slip, mode }: {
-  side: ReactNode; tape: ReactNode; slip: ReactNode; mode: "deciding" | "starting" | "watching";
+  side: ReactNode; tape: ReactNode; slip: ReactNode; mode: "deciding" | "starting" | "watching" | "finished";
 }) {
   return (
     <div className={`desk ${mode}`}>
